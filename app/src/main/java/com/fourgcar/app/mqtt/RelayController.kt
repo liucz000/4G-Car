@@ -1,0 +1,418 @@
+package com.fourgcar.app.mqtt
+
+import com.fourgcar.app.model.DevicePush
+import com.fourgcar.app.model.RelayChannel
+import com.fourgcar.app.model.RelayMode
+import com.fourgcar.app.model.RelayRuntime
+import com.fourgcar.app.model.VoltageConfig
+import com.fourgcar.app.util.VendorConfig
+import com.google.gson.Gson
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
+
+class RelayController(
+    private val mqtt: MqttManager,
+    private val runtime: RelayRuntime,
+    private val logger: Logger?
+) {
+    fun interface Logger {
+        fun log(message: String)
+    }
+
+    private val gson = Gson()
+
+    @Throws(Exception::class)
+    fun initAfterSubscribe() {
+        sendVoltageConfigIfNeeded()
+        requestVoltage()
+        Thread.sleep(3000L)
+        requestChannelStatus()
+    }
+
+    @Throws(Exception::class)
+    fun queryStatus() {
+        sendVoltageConfigIfNeeded()
+        requestVoltage()
+        Thread.sleep(3000L)
+        requestChannelStatus()
+    }
+
+    @Throws(Exception::class)
+    fun resetSwitchStatus() {
+        val data = JsonObject()
+        data.addProperty("op", 10)
+        data.addProperty("ctr", 3)
+        publishManagement(data)
+    }
+
+    @Throws(Exception::class)
+    fun reboot() {
+        val data = JsonObject()
+        data.addProperty("op", 33)
+        publish(VendorConfig.DEFAULT_SID, data)
+    }
+
+    @Throws(Exception::class)
+    fun onChannelTap(channel: RelayChannel) {
+        when (channel.mode) {
+            RelayMode.SELF_LOCK -> toggleSelfLock(channel)
+            RelayMode.MOMENTARY -> if (runtime.isMomentaryNewFirmware()) {
+                pulseMomentary(channel)
+            }
+            RelayMode.INTERLOCK -> triggerInterlock(channel)
+            RelayMode.SMART_MOMENTARY -> smartMomentary(channel)
+        }
+    }
+
+    @Throws(Exception::class)
+    fun executeDesiredState(channel: RelayChannel, desiredState: Int) {
+        val turnOn = desiredState == 1
+        when (channel.mode) {
+            RelayMode.SELF_LOCK -> setSelfLockState(channel, turnOn)
+            RelayMode.MOMENTARY -> {
+                if (turnOn) {
+                    if (runtime.isMomentaryNewFirmware()) {
+                        pulseMomentary(channel)
+                    } else {
+                        pressDown(channel)
+                        Thread.sleep(200L)
+                        pressUp(channel)
+                    }
+                } else {
+                    pressUp(channel)
+                }
+            }
+            RelayMode.INTERLOCK -> {
+                if (turnOn) {
+                    triggerInterlock(channel)
+                } else {
+                    setSelfLockState(channel, false)
+                }
+            }
+            RelayMode.SMART_MOMENTARY -> {
+                if (turnOn) {
+                    smartMomentary(channel)
+                } else {
+                    setSelfLockState(channel, false)
+                }
+            }
+        }
+    }
+
+    @Throws(Exception::class)
+    fun pressDown(channel: RelayChannel) {
+        val data = baseControl(channel)
+        data.addProperty("ud", 1)
+        publish(data)
+    }
+
+    @Throws(Exception::class)
+    fun pressUp(channel: RelayChannel) {
+        val data = baseControl(channel)
+        data.addProperty("ud", 0)
+        publish(data)
+    }
+
+    fun applyIncoming(raw: String): Boolean {
+        val push = parsePush(raw) ?: return false
+
+        if (isVoltageFeedback(push)) {
+            val data = push.data ?: return false
+            runtime.rawVoltageValue = data.val0
+            val voltageText = VoltageConfig.formatVoltage(data.val0, runtime.voltageConfig)
+            if (voltageText != runtime.voltageText) {
+                runtime.voltageText = voltageText
+                return true
+            }
+        }
+
+        if (isChannelSwitchFeedback(push)) {
+            val data = push.data ?: return false
+            val type = data.type ?: return false
+            if (type !in runtime.channels.indices) {
+                return false
+            }
+            runtime.channels[type].sta = if (data.ud == 1) 1 else 0
+            return true
+        }
+
+        if (isInterlockFeedback(push)) {
+            val data = push.data ?: return false
+            val type = data.type ?: return false
+            if (type !in runtime.channels.indices) {
+                return false
+            }
+            for (channel in runtime.channels) {
+                if (channel.mode == RelayMode.INTERLOCK) {
+                    channel.sta = 0
+                }
+            }
+            runtime.channels[type].sta = 1
+            return true
+        }
+
+        if (isChannelSnapshotFeedback(push)) {
+            val lu = push.lu ?: return false
+            val count = minOf(lu.size, runtime.channels.size)
+            for (i in 0 until count) {
+                runtime.channels[i].sta = if (lu[i] == 1) 1 else 0
+            }
+            return true
+        }
+
+        if (isIoSnapshotFeedback(push)) {
+            return applyIoSnapshot(push?.data?.io)
+        }
+
+        return false
+    }
+
+    fun isStatusFeedback(raw: String): Boolean {
+        val push = parsePush(raw) ?: return false
+        return isVoltageFeedback(push) ||
+            isChannelSwitchFeedback(push) ||
+            isInterlockFeedback(push) ||
+            isChannelSnapshotFeedback(push) ||
+            isIoSnapshotFeedback(push) ||
+            isAnyChannelOperationFeedback(push)
+    }
+
+    fun getFeedbackChannelTypes(raw: String): Set<Int> {
+        val push = parsePush(raw) ?: return emptySet()
+        if (isChannelSwitchFeedback(push) || isInterlockFeedback(push) || isAnyChannelOperationFeedback(push)) {
+            val type = push?.data?.type ?: return emptySet()
+            return setOf(type)
+        }
+        if (isChannelSnapshotFeedback(push)) {
+            val lu = push.lu ?: return emptySet()
+            val types = HashSet<Int>()
+            val count = minOf(lu.size, runtime.channels.size)
+            for (i in 0 until count) {
+                types.add(i)
+            }
+            return types
+        }
+        if (isIoSnapshotFeedback(push)) {
+            return collectIoSnapshotChannelTypes(push?.data?.io)
+        }
+        return emptySet()
+    }
+
+    fun resolveFeedbackChannelType(raw: String): Int? {
+        val push = parsePush(raw) ?: return null
+        if (push?.data?.type == null) {
+            return null
+        }
+        if (isChannelSwitchFeedback(push) || isInterlockFeedback(push)) {
+            return push?.data?.type
+        }
+        return null
+    }
+
+    private fun parsePush(raw: String): DevicePush? {
+        val push = try {
+            gson.fromJson(raw.replace("\u0000", ""), DevicePush::class.java)
+        } catch (ignored: Exception) {
+            null
+        } ?: return null
+
+        val deviceCode = runtime.deviceCode ?: return null
+        if (deviceCode != push.code) {
+            return null
+        }
+        return push
+    }
+
+    private fun isVoltageFeedback(push: DevicePush?): Boolean {
+        return push?.data?.op == 62 && push?.data?.val0 != null
+    }
+
+    private fun isChannelSwitchFeedback(push: DevicePush?): Boolean {
+        return push?.data?.type != null &&
+            isBinaryChannelStateValue(push?.data?.ud) &&
+            push?.data?.op == 21
+    }
+
+    private fun isBinaryChannelStateValue(value: Int?): Boolean {
+        return value == 0 || value == 1
+    }
+
+    private fun isInterlockFeedback(push: DevicePush?): Boolean {
+        return push?.data?.type != null && push?.data?.op == 41
+    }
+
+    private fun isChannelSnapshotFeedback(push: DevicePush?): Boolean {
+        return push?.lu != null
+    }
+
+    private fun isIoSnapshotFeedback(push: DevicePush?): Boolean {
+        return push?.data?.op != null &&
+            push?.data?.io != null &&
+            (push?.data?.op == 101 || push?.data?.op == 102)
+    }
+
+    private fun applyIoSnapshot(io: String?): Boolean {
+        if (io == null) {
+            return false
+        }
+        var changed = false
+        val count = minOf(io.length, runtime.channels.size)
+        for (i in 0 until count) {
+            val value = io[i]
+            if (value != '0' && value != '1') {
+                continue
+            }
+            val channel = runtime.channels[i]
+            val nextState = if (value == '1') 1 else 0
+            if (channel.sta != nextState) {
+                channel.sta = nextState
+                changed = true
+            }
+        }
+        return changed
+    }
+
+    private fun collectIoSnapshotChannelTypes(io: String?): Set<Int> {
+        if (io == null) {
+            return emptySet()
+        }
+        val types = HashSet<Int>()
+        val count = minOf(io.length, runtime.channels.size)
+        for (i in 0 until count) {
+            val value = io[i]
+            if (value == '0' || value == '1') {
+                types.add(i)
+            }
+        }
+        return types
+    }
+
+    private fun isAnyChannelOperationFeedback(push: DevicePush?): Boolean {
+        return push?.data?.type != null && push?.data?.op != null && push?.data?.ud != null
+    }
+
+    @Throws(Exception::class)
+    private fun sendVoltageConfigIfNeeded() {
+        val config = runtime.voltageConfig ?: return
+
+        val data = JsonObject()
+        data.addProperty("op", 6)
+        data.addProperty("freq", config.freq)
+        data.addProperty("val", config.value)
+        data.addProperty("gt", config.gt)
+        data.addProperty("type", config.type)
+        data.addProperty("ud", config.ud)
+        data.addProperty("sav", config.sav)
+        publishManagement(data)
+    }
+
+    @Throws(Exception::class)
+    private fun requestVoltage() {
+        publishManagement(jsonWithData(10, 1))
+    }
+
+    @Throws(Exception::class)
+    private fun requestChannelStatus() {
+        val data = JsonObject()
+        data.addProperty("op", 31)
+        publishManagement(data)
+    }
+
+    @Throws(Exception::class)
+    private fun setSelfLockState(channel: RelayChannel, turnOn: Boolean) {
+        val data = baseControl(channel)
+        data.addProperty("ud", if (turnOn) 1 else 0)
+        if (turnOn && channel.offTime != null) {
+            data.addProperty("offtime", channel.offTime)
+        }
+        publish(data)
+    }
+
+    @Throws(Exception::class)
+    private fun toggleSelfLock(channel: RelayChannel) {
+        val data = baseControl(channel)
+        data.addProperty("ud", if (channel.sta == 1) 0 else 1)
+        if (channel.offTime != null) {
+            data.addProperty("offtime", channel.offTime)
+        }
+        publish(data)
+    }
+
+    @Throws(Exception::class)
+    private fun pulseMomentary(channel: RelayChannel) {
+        val data = baseControl(channel)
+        data.addProperty("op", 3)
+        data.addProperty("ud", 1)
+        if (channel.offTime != null) {
+            data.addProperty("offtime", channel.offTime)
+        }
+        publish(data)
+    }
+
+    @Throws(Exception::class)
+    private fun triggerInterlock(channel: RelayChannel) {
+        val data = baseControl(channel)
+        data.addProperty("op", 4)
+        val suo = JsonArray()
+        for (ch in runtime.channels) {
+            if (ch.mode == RelayMode.INTERLOCK) {
+                suo.add(ch.type)
+            }
+        }
+        data.add("suo", suo)
+        publish(data)
+    }
+
+    @Throws(Exception::class)
+    private fun smartMomentary(channel: RelayChannel) {
+        val count = channel.ddcs?.let { maxOf(it * 2, 0) } ?: 0
+        val delayMs = channel.delay?.let { (it * 1000L).toLong() } ?: 0L
+        val intervalMs = channel.interval?.let { (it * 1000L).toLong() } ?: 1000L
+
+        Thread.sleep(delayMs)
+        var on = true
+        for (i in 0 until count) {
+            val data = baseControl(channel)
+            data.addProperty("ud", if (on) 1 else 0)
+            publish(data)
+            on = !on
+            Thread.sleep(intervalMs)
+        }
+    }
+
+    private fun baseControl(channel: RelayChannel): JsonObject {
+        val data = JsonObject()
+        data.addProperty("op", 2)
+        data.addProperty("type", channel.type)
+        data.addProperty("ur", runtime.userCode)
+        return data
+    }
+
+    private fun jsonWithData(op: Int, ctr: Int): JsonObject {
+        val data = JsonObject()
+        data.addProperty("op", op)
+        data.addProperty("ctr", ctr)
+        return data
+    }
+
+    @Throws(Exception::class)
+    private fun publish(data: JsonObject) {
+        publish(runtime.controlSid, data)
+    }
+
+    @Throws(Exception::class)
+    private fun publishManagement(data: JsonObject) {
+        publish(VendorConfig.DEFAULT_SID, data)
+    }
+
+    @Throws(Exception::class)
+    private fun publish(sid: String, data: JsonObject) {
+        val root = JsonObject()
+        root.addProperty("sid", sid)
+        root.addProperty("code", runtime.deviceCode)
+        root.add("data", data)
+        val payload = gson.toJson(root)
+        mqtt.publish(runtime.publishTopic, payload)
+        logger?.log("发送 [$sid] $payload")
+    }
+}

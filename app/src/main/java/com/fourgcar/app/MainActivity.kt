@@ -1,0 +1,1926 @@
+package com.fourgcar.app
+
+import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.text.SpannableString
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import android.text.style.StyleSpan
+import android.view.LayoutInflater
+import android.view.Menu
+import android.view.MenuItem
+import android.view.MotionEvent
+import android.view.View
+import android.widget.Button
+import android.widget.EditText
+import android.widget.ImageView
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.Toolbar
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import com.fourgcar.app.api.ApiClient
+import com.fourgcar.app.api.RelayApiService
+import com.fourgcar.app.model.ApiEnvelope
+import com.fourgcar.app.model.DeviceInfo
+import com.fourgcar.app.model.DeviceListByAppQuery
+import com.fourgcar.app.model.DeviceListPayload
+import com.fourgcar.app.model.DeviceQuery
+import com.fourgcar.app.model.LoginPayload
+import com.fourgcar.app.model.RelayChannel
+import com.fourgcar.app.model.RelayMode
+import com.fourgcar.app.model.RelayRuntime
+import com.fourgcar.app.model.SaveDeviceConfigRequest
+import com.fourgcar.app.mqtt.MqttManager
+import com.fourgcar.app.mqtt.RelayController
+import com.fourgcar.app.util.RelayRuntimeFactory
+import com.fourgcar.app.util.TokenStore
+import com.fourgcar.app.util.VendorConfig
+import com.fourgcar.app.widget.RelayWidgetActions
+import com.google.android.material.button.MaterialButton
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
+import java.util.HashSet
+import java.util.Locale
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var toolbar: Toolbar
+    private lateinit var tvVoltage: TextView
+    private lateinit var ivHeroCar: ImageView
+    private lateinit var btnStartStop: View
+    private lateinit var tvStartStopLabel: TextView
+    private lateinit var tvStartStopSubLabel: TextView
+    private lateinit var tvDoorLockStatus: TextView
+    private lateinit var tvPowerStatus: TextView
+    private lateinit var viewStartStopDivider: View
+    private lateinit var relayButtons: List<Button>
+
+    private val ioExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val pendingChannelActions = HashMap<Int, PendingChannelAction>()
+    private val serverConfirmedChannelTypes = HashSet<Int>()
+    private var refreshTimeoutRunnable: Runnable? = null
+    private var refreshPending = false
+    private var refreshServerApplied = false
+
+    private lateinit var tokenStore: TokenStore
+    private lateinit var api: RelayApiService
+
+    private var runtime: RelayRuntime? = null
+    private var mqtt: MqttManager? = null
+    private var controller: RelayController? = null
+    private var devicePromptShowing = false
+    private var deviceOfflineDialogShowing = false
+    private var centerActionActive = false
+    private var centerActionRunning = false
+    private var primaryLockSelection = PRIMARY_LOCK_SELECTION_NONE
+    private var currentDeviceId = ""
+    private var currentProductId = ""
+    private var currentDeviceStatus: Int? = null
+    private var serverConfigChannelStates: IntArray = IntArray(0)
+    private var pendingWidgetAction: String? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+        setupToolbar()
+
+        tvVoltage = findViewById<TextView>(R.id.tvVoltage)
+        ivHeroCar = findViewById<ImageView>(R.id.ivHeroCar)
+        btnStartStop = findViewById<View>(R.id.btnStartStop)
+        tvStartStopLabel = findViewById<TextView>(R.id.tvStartStopLabel)
+        tvStartStopSubLabel = findViewById<TextView>(R.id.tvStartStopSubLabel)
+        tvDoorLockStatus = findViewById<TextView>(R.id.tvDoorLockStatus)
+        tvPowerStatus = findViewById<TextView>(R.id.tvPowerStatus)
+        viewStartStopDivider = findViewById<View>(R.id.viewStartStopDivider)
+
+        relayButtons = listOf(
+            findViewById<Button>(R.id.btnRelay1),
+            findViewById<Button>(R.id.btnRelay2),
+            findViewById<Button>(R.id.btnRelay3),
+            findViewById<Button>(R.id.btnRelay4),
+            findViewById<Button>(R.id.btnRelay5),
+            findViewById<Button>(R.id.btnRelay6),
+            findViewById<Button>(R.id.btnRelay7)
+        )
+
+        tokenStore = TokenStore(applicationContext)
+        api = ApiClient.create(tokenStore)
+        primaryLockSelection = sanitizePrimaryLockSelection(tokenStore.loadPrimaryLockSelection())
+        pendingWidgetAction = savedInstanceState
+            ?.getString(STATE_PENDING_WIDGET_ACTION)
+            ?.let { sanitizeWidgetAction(it) }
+        mergeWidgetActionFromIntent(intent)
+
+        setupHeroImage()
+        setupCenterActionButton()
+        bindRelayButtons()
+        maybeShowDevicePrompt()
+        runPendingWidgetActionIfReady()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        mergeWidgetActionFromIntent(intent)
+        runPendingWidgetActionIfReady()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        val action = pendingWidgetAction
+        if (!action.isNullOrEmpty()) {
+            outState.putString(STATE_PENDING_WIDGET_ACTION, action)
+        }
+    }
+
+    override fun onDestroy() {
+        clearPendingChannelActions()
+        cancelRefreshFeedback()
+        disconnectMqttQuietly()
+        super.onDestroy()
+        ioExecutor.shutdownNow()
+    }
+
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menuInflater.inflate(R.menu.main_actions, menu)
+        bindToolbarRelayMenuItems(menu)
+        applyToolbarMenuColors(menu)
+        tintToolbarOverflowIcon()
+        return true
+    }
+
+    override fun onPrepareOptionsMenu(menu: Menu): Boolean {
+        bindToolbarRelayMenuItems(menu)
+        applyToolbarMenuColors(menu)
+        tintToolbarOverflowIcon()
+        return super.onPrepareOptionsMenu(menu)
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        when (item.itemId) {
+            R.id.menu_relay5 -> {
+                handleToolbarRelayMenuAction("power", 4, 4)
+                return true
+            }
+            R.id.menu_relay6 -> {
+                handleToolbarRelayMenuAction("ignition", 5, 5)
+                return true
+            }
+            R.id.menu_refresh_data -> {
+                requestRefreshData()
+                return true
+            }
+            R.id.menu_logout -> {
+                logoutAccount()
+                return true
+            }
+        }
+        return super.onOptionsItemSelected(item)
+    }
+
+    private fun bindToolbarRelayMenuItems(menu: Menu?) {
+        if (menu == null) {
+            return
+        }
+        val channels = resolveControlChannels()
+        bindToolbarRelayMenuItem(menu.findItem(R.id.menu_relay5), channels.power, 4)
+        bindToolbarRelayMenuItem(menu.findItem(R.id.menu_relay6), channels.ignition, 5)
+    }
+
+    private fun bindToolbarRelayMenuItem(item: MenuItem?, channel: RelayChannel?, labelIndex: Int) {
+        if (item == null) {
+            return
+        }
+        item.isVisible = channel != null
+        item.isEnabled = controller != null && channel != null
+        if (channel != null) {
+            item.title = resolveToolbarRelayMenuTitle(labelIndex)
+        }
+    }
+
+    private fun resolveToolbarRelayMenuTitle(labelIndex: Int): String {
+        return when (labelIndex) {
+            4 -> "车辆通电"
+            5 -> "车辆点火"
+            else -> defaultChannelTitle(labelIndex)
+        }
+    }
+
+    private fun handleToolbarRelayMenuAction(action: String, fallbackIndex: Int, labelIndex: Int) {
+        val channel = resolveChannelByAction(action, fallbackIndex)
+        if (channel == null) {
+            showToastOnUiThread("功能未配置")
+            return
+        }
+        val activeController = controller
+        if (activeController == null) {
+            showToastOnUiThread("请先连接 MQTT")
+            return
+        }
+        if (channel.mode == RelayMode.MOMENTARY && runtime?.isMomentaryNewFirmware() == false) {
+            showToastOnUiThread(resolveChannelTitle(channel, labelIndex) + " 仅支持按住操作")
+            return
+        }
+        val expectedState = resolveExpectedStateForTap(channel)
+        runChannelTask(
+            channel,
+            labelIndex,
+            "菜单操作通道" + (channel.type + 1),
+            expectedState,
+            resolveResultActionText(expectedState)
+        ) {
+            activeController.onChannelTap(channel)
+        }
+    }
+
+    private fun requestRefreshData() {
+        startRefreshFeedback()
+        ioExecutor.execute {
+            try {
+                appendLog("执行：刷新数据")
+                val serverApplied = refreshAirconStateFromServer()
+                runOnUiThread {
+                    refreshServerApplied = true
+                    if (serverApplied) {
+                        bindRelayButtons()
+                    }
+                }
+                if (controller != null) {
+                    requireController().queryStatus()
+                } else {
+                    completeRefreshFeedback()
+                }
+            } catch (e: Exception) {
+                cancelRefreshFeedback()
+                val message = formatErrorMessage(e)
+                appendLog("错误：$message")
+                showToastOnUiThread(message)
+            }
+        }
+    }
+
+    private fun startRefreshFeedback() {
+        cancelRefreshFeedback()
+        refreshPending = true
+        refreshServerApplied = false
+        refreshTimeoutRunnable = Runnable {
+            if (refreshPending) {
+                refreshPending = false
+                refreshTimeoutRunnable = null
+                showToastOnUiThread(
+                    if (refreshServerApplied) "已同步服务器状态，MQTT 未收到反馈" else "刷新数据未收到反馈"
+                )
+            }
+        }
+        mainHandler.postDelayed(refreshTimeoutRunnable!!, REFRESH_RESULT_TIMEOUT_MS)
+    }
+
+    private fun completeRefreshFeedback() {
+        if (!refreshPending) {
+            return
+        }
+        refreshPending = false
+        refreshTimeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+        refreshTimeoutRunnable = null
+        showToastOnUiThread("刷新数据成功")
+    }
+
+    private fun cancelRefreshFeedback() {
+        refreshPending = false
+        refreshServerApplied = false
+        refreshTimeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+        refreshTimeoutRunnable = null
+    }
+
+    private fun setupToolbar() {
+        toolbar = findViewById<Toolbar>(R.id.toolbar)
+        val contentContainer = findViewById<View>(R.id.contentContainer)
+        setSupportActionBar(toolbar)
+        toolbar.setPopupTheme(R.style.ThemeOverlay_RelayDemo_ToolbarPopup)
+        toolbar.setTitleTextColor(COLOR_RELAY_TEXT_DARK)
+        toolbar.elevation = 0f
+        updateToolbarTitle(getString(R.string.label_device_placeholder))
+
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = COLOR_SURFACE
+
+        val insetsController =
+            WindowCompat.getInsetsController(window, window.decorView)
+        if (insetsController != null) {
+            insetsController.isAppearanceLightStatusBars = true
+            insetsController.isAppearanceLightNavigationBars = true
+        }
+
+        val toolbarLeft = toolbar.paddingLeft
+        val toolbarTop = toolbar.paddingTop
+        val toolbarRight = toolbar.paddingRight
+        val toolbarBottom = toolbar.paddingBottom
+        ViewCompat.setOnApplyWindowInsetsListener(toolbar) { view, insets ->
+            val bars: Insets = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.setPadding(toolbarLeft, toolbarTop + bars.top, toolbarRight, toolbarBottom)
+            insets
+        }
+
+        if (contentContainer != null) {
+            val contentLeft = contentContainer.paddingLeft
+            val contentTop = contentContainer.paddingTop
+            val contentRight = contentContainer.paddingRight
+            val contentBottom = contentContainer.paddingBottom
+            ViewCompat.setOnApplyWindowInsetsListener(contentContainer) { view, insets ->
+                val bars: Insets = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+                view.setPadding(contentLeft, contentTop, contentRight, contentBottom + bars.bottom)
+                insets
+            }
+        }
+    }
+
+    private fun tintToolbarOverflowIcon() {
+        toolbar.overflowIcon?.setTint(COLOR_RELAY_TEXT_MUTED)
+    }
+
+    private fun applyToolbarMenuColors(menu: Menu?) {
+        if (menu == null) {
+            return
+        }
+        for (i in 0 until menu.size()) {
+            val item = menu.getItem(i)
+            val title = item.title ?: continue
+            if (title.isEmpty()) {
+                continue
+            }
+            val styledTitle = SpannableString(title)
+            styledTitle.setSpan(
+                ForegroundColorSpan(COLOR_RELAY_TEXT_MUTED),
+                0,
+                styledTitle.length,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+            item.title = styledTitle
+        }
+    }
+
+    private fun updateToolbarTitle(title: String) {
+        runOnUiThread {
+            val actionBar = supportActionBar
+            if (actionBar != null) {
+                actionBar.title = title
+            } else {
+                toolbar.title = title
+            }
+        }
+    }
+
+    private fun resolveDeviceName(device: DeviceInfo?): String {
+        val name = device?.devName?.trim()
+        if (name.isNullOrEmpty()) {
+            return getString(R.string.title_device_uninitialized)
+        }
+        return name
+    }
+
+    private fun showLoginDialog(fetchDeviceAfterLogin: Boolean) {
+        devicePromptShowing = fetchDeviceAfterLogin
+
+        val container = LayoutInflater.from(this)
+            .inflate(R.layout.dialog_login_account, null, false)
+        val phoneInput = container.findViewById<EditText>(R.id.etDialogPhone)
+        val passwordInput = container.findViewById<EditText>(R.id.etDialogPassword)
+        val confirmButton = container.findViewById<Button>(R.id.btnDialogConfirm)
+
+        phoneInput.setText(tokenStore.loadSavedPhone())
+        passwordInput.setText(tokenStore.loadSavedPassword())
+
+        val padding = (20 * resources.displayMetrics.density).toInt()
+        val dialog = AlertDialog.Builder(this)
+            .setView(container)
+            .create()
+        dialog.setCancelable(false)
+        dialog.setCanceledOnTouchOutside(false)
+
+        dialog.setOnShowListener {
+            confirmButton.setOnClickListener {
+                val phone = phoneInput.text.toString().trim()
+                val password = passwordInput.text.toString()
+                if (phone.isEmpty()) {
+                    phoneInput.error = "手机号不能为空"
+                    return@setOnClickListener
+                }
+                if (password.isEmpty()) {
+                    passwordInput.error = "密码不能为空"
+                    return@setOnClickListener
+                }
+
+                val tag = if (fetchDeviceAfterLogin) "login" else "登录"
+                runTask(tag) {
+                    doLogin(phone, password)
+                    if (fetchDeviceAfterLogin) {
+                        fetchDeviceIdAfterLogin()
+                        runOnUiThread { dialog.dismiss() }
+                        appendLog("已获取设备码，开始自动加载设备")
+                        loadDevice()
+                    } else {
+                        runOnUiThread { dialog.dismiss() }
+                    }
+                }
+            }
+        }
+        dialog.setOnDismissListener {
+            if (fetchDeviceAfterLogin) {
+                devicePromptShowing = false
+            }
+        }
+        dialog.show()
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.window?.decorView?.setPadding(padding, 0, padding, 0)
+    }
+
+    private fun doLogin(phone: String, password: String) {
+        ensureVendorConfigReadyForApi()
+        if (phone.isEmpty()) {
+            throw IllegalArgumentException("手机号不能为空")
+        }
+        if (password.isEmpty()) {
+            throw IllegalArgumentException("密码不能为空")
+        }
+
+        val call = api.login(
+            phone,
+            password,
+            VendorConfig.CLIENT_ID,
+            VendorConfig.CLIENT_SECRET,
+            "password",
+            VendorConfig.SHOP_ID
+        )
+        val response = call.execute()
+        val body = response.body()
+        val data = body?.data
+        if (!response.isSuccessful || data == null || body?.code != "200") {
+            throw IllegalStateException(body?.msg ?: "登录失败")
+        }
+
+        tokenStore.saveToken(data.token)
+        tokenStore.saveUser(data.user)
+        tokenStore.saveLoginCredentials(true, phone, password)
+        appendLog("登录成功")
+    }
+
+    private fun fetchDeviceIdAfterLogin() {
+        val firstDevice = queryFirstDeviceFromList()
+        val deviceId = firstDevice.devId?.trim().orEmpty()
+        if (deviceId.isEmpty()) {
+            throw IllegalStateException("设备列表接口未返回 devId")
+        }
+
+        tokenStore.saveDeviceId(deviceId)
+        appendLog("已通过账号获取设备码：" + describeDevice(firstDevice))
+    }
+
+    private fun logoutAccount() {
+        clearPendingWidgetAction()
+        resetDeviceSession()
+        tokenStore.clearLoginSession()
+        appendLog("已退出账号")
+        devicePromptShowing = false
+        updateToolbarTitle(getString(R.string.label_device_placeholder))
+        runOnUiThread {
+            updateVoltageText()
+            bindRelayButtons()
+            showToastOnUiThread("已退出账号")
+            showLoginDialog(true)
+        }
+    }
+
+    private fun loadDevice() {
+        ensureVendorConfigReadyForApi()
+        val devId = resolveDeviceIdForLoad()
+        tokenStore.saveDeviceId(devId)
+
+        val device = queryDeviceConfigFromApi(devId)
+        populateDeviceStatusIfMissing(devId, device)
+        if (!isDeviceOnline(device)) {
+            resetDeviceSession()
+            appendLog("设备离线，已停止后续操作：" + describeDevice(device))
+            runOnUiThread {
+                val deviceName = resolveDeviceName(device)
+                updateToolbarTitle(getString(R.string.title_device_offline, deviceName))
+                updateVoltageText()
+                bindRelayButtons()
+                showDeviceOfflineDialog()
+            }
+            clearPendingWidgetAction()
+            return
+        }
+
+        val userCode = tokenStore.loadUser()?.code ?: ""
+
+        resetDeviceSession()
+        bindActiveDeviceMetadata(device, devId)
+        captureServerConfigSnapshot(device)
+        runtime = RelayRuntimeFactory.build(device, userCode, VendorConfig.DEFAULT_SID)
+        syncInitialAirconStateFromConfig()
+
+        runOnUiThread {
+            val deviceName = resolveDeviceName(device)
+            updateToolbarTitle(getString(R.string.title_device_online, deviceName))
+            updateVoltageText()
+            bindRelayButtons()
+        }
+
+        appendLog("发布主题：" + runtime?.publishTopic)
+        appendLog("订阅主题：" + runtime?.subscribeTopics)
+        logChannelConfigs()
+        appendLog("设备在线，开始自动连接 MQTT")
+        connectMqtt()
+    }
+
+    private fun connectMqtt() {
+        ensureVendorConfigReadyForMqtt()
+        val activeRuntime = runtime ?: throw IllegalStateException("请先加载设备")
+
+        val manager = MqttManager(
+            VendorConfig.MQTT_URL,
+            VendorConfig.MQTT_USERNAME,
+            VendorConfig.MQTT_PASSWORD
+        )
+        mqtt = manager
+        val activeController = RelayController(manager, activeRuntime, RelayController.Logger { message ->
+            appendLog(message)
+        })
+        controller = activeController
+
+        manager.connect(
+            { topic, payload -> handleIncomingMqttMessage(topic, payload) },
+            object : MqttManager.ConnectionStateListener {
+                override fun onConnected(reconnect: Boolean) {
+                    handleMqttConnected(reconnect)
+                }
+
+                override fun onConnectionLost(cause: Throwable?) {
+                    handleMqttConnectionLost(cause)
+                }
+            }
+        )
+
+        manager.subscribe(activeRuntime.subscribeTopics)
+        activeController.initAfterSubscribe()
+
+        runOnUiThread {
+            updateVoltageText()
+            bindRelayButtons()
+        }
+        runPendingWidgetActionIfReady()
+    }
+
+    private fun handleIncomingMqttMessage(topic: String, payload: String) {
+        appendLog("收到 [$topic] $payload")
+        val activeController = controller ?: return
+
+        val previousStates = snapshotChannelStates()
+        val feedbackReceived = activeController.isStatusFeedback(payload)
+        val feedbackChannelTypes = activeController.getFeedbackChannelTypes(payload)
+        val changed = activeController.applyIncoming(payload)
+        if (!changed && !feedbackReceived) {
+            return
+        }
+
+        val stateChanges: List<ChannelStateChange> =
+            if (changed) collectChannelStateChanges(previousStates) else emptyList()
+        runOnUiThread {
+            if (feedbackChannelTypes.isNotEmpty()) {
+                serverConfirmedChannelTypes.addAll(feedbackChannelTypes)
+            }
+            updateVoltageText()
+            bindRelayButtons()
+            if (changed) {
+                handleChannelStateChanges(stateChanges)
+            }
+            if (feedbackChannelTypes.isNotEmpty()) {
+                handleChannelFeedbackAcknowledgements(feedbackChannelTypes)
+            }
+            if (feedbackReceived) {
+                completeRefreshFeedback()
+            }
+        }
+    }
+
+    private fun handleMqttConnected(reconnect: Boolean) {
+        appendLog(if (reconnect) "MQTT 已重连" else "MQTT 已连接")
+        if (!reconnect) {
+            return
+        }
+
+        ioExecutor.execute {
+            val activeController = controller
+            if (activeController != null) {
+                try {
+                    appendLog("MQTT 重连成功，开始同步设备状态")
+                    activeController.queryStatus()
+                } catch (e: Exception) {
+                    appendLog("MQTT 重连后同步失败：" + formatErrorMessage(e))
+                }
+            }
+        }
+    }
+
+    private fun handleMqttConnectionLost(cause: Throwable?) {
+        val message = if (cause is Exception) {
+            formatErrorMessage(cause)
+        } else {
+            cause?.message?.trim()?.takeIf { it.isNotEmpty() } ?: "未知错误"
+        }
+        appendLog("MQTT 已断开，正在自动重连：$message")
+    }
+
+    private fun setupHeroImage() {
+        ivHeroCar.setImageResource(R.drawable.hero_car)
+        ivHeroCar.scaleType = ImageView.ScaleType.CENTER_CROP
+    }
+
+    private fun setupCenterActionButton() {
+        centerActionActive = tokenStore.isCenterActionActive()
+        applyCenterActionState()
+        btnStartStop.setOnClickListener { toggleCenterActionState() }
+    }
+
+    private fun toggleCenterActionState() {
+        if (centerActionRunning) {
+            return
+        }
+        if (controller == null || runtime == null) {
+            showToastOnUiThread("请先连接 MQTT")
+            return
+        }
+        if (centerActionActive) {
+            executeCenterStopSequence()
+            return
+        }
+        executeCenterStartSequence()
+    }
+
+    private fun executeCenterStartSequence() {
+        val unlockChannel = resolveChannelByAction("unlock", 0)
+        val powerChannel = resolvePowerChannel()
+        val ignitionChannel = resolveIgnitionChannel()
+        if (unlockChannel == null || powerChannel == null || ignitionChannel == null) {
+            showToastOnUiThread("启动流程配置不完整")
+            return
+        }
+
+        setCenterActionRunning(true)
+        ioExecutor.execute {
+            try {
+                executeCenterSequenceStep(unlockChannel, 0, 1, null, "开锁")
+                sleepCenterActionStep(CENTER_ACTION_DELAY_UNLOCK_TO_POWER_MS)
+                executeCenterSequenceStep(powerChannel, 4, 1, 1, "通电")
+                sleepCenterActionStep(CENTER_ACTION_DELAY_POWER_TO_IGNITION_MS)
+                val ignitionExpectedState = if (isMomentaryChannel(ignitionChannel)) null else 1
+                executeCenterSequenceStep(ignitionChannel, 5, 1, ignitionExpectedState, "点火")
+                runOnUiThread {
+                    applyPrimaryLockSelection(PRIMARY_LOCK_SELECTION_UNLOCK)
+                    centerActionActive = true
+                    tokenStore.saveCenterActionActive(true)
+                    tokenStore.saveVehiclePowerState(true)
+                    updateVehicleStatusViews(null)
+                    applyCenterActionState()
+                    showToastOnUiThread("启动流程完成")
+                    setCenterActionRunning(false)
+                }
+            } catch (e: Exception) {
+                handleCenterActionFailure("启动流程失败", e)
+            }
+        }
+    }
+
+    private fun isMomentaryChannel(channel: RelayChannel?): Boolean {
+        return channel?.mode == RelayMode.MOMENTARY || channel?.mode == RelayMode.SMART_MOMENTARY
+    }
+
+    private fun executeCenterStopSequence() {
+        val powerChannel = resolvePowerChannel()
+        if (powerChannel == null) {
+            showToastOnUiThread("通电功能未配置")
+            return
+        }
+
+        setCenterActionRunning(true)
+        ioExecutor.execute {
+            try {
+                executeCenterSequenceStep(powerChannel, 4, 0, 0, "取消通电")
+                runOnUiThread {
+                    centerActionActive = false
+                    tokenStore.clearCenterActionActive()
+                    tokenStore.saveVehiclePowerState(false)
+                    updateVehicleStatusViews(null)
+                    applyCenterActionState()
+                    showToastOnUiThread("已取消通电")
+                    setCenterActionRunning(false)
+                }
+            } catch (e: Exception) {
+                handleCenterActionFailure("取消通电失败", e)
+            }
+        }
+    }
+
+    private fun executeCenterSequenceStep(
+        channel: RelayChannel,
+        labelIndex: Int,
+        desiredState: Int,
+        expectedState: Int?,
+        tag: String
+    ) {
+        registerPendingChannelAction(
+            channel,
+            resolveChannelTitle(channel, labelIndex),
+            expectedState,
+            resolveResultActionText(expectedState)
+        )
+        requireController().executeDesiredState(channel, desiredState)
+    }
+
+    private fun sleepCenterActionStep(delayMs: Long) {
+        Thread.sleep(delayMs)
+    }
+
+    private fun handleCenterActionFailure(prefix: String, e: Exception) {
+        val message = formatErrorMessage(e)
+        appendLog(prefix + "：" + message)
+        runOnUiThread {
+            showToastOnUiThread(prefix + "：" + message)
+            setCenterActionRunning(false)
+        }
+    }
+
+    private fun setCenterActionRunning(running: Boolean) {
+        centerActionRunning = running
+        btnStartStop.isEnabled = !running
+        btnStartStop.alpha = if (running) 0.88f else 1f
+    }
+
+    private fun applyCenterActionState() {
+        if (centerActionActive) {
+            btnStartStop.setBackgroundResource(R.drawable.bg_center_action_active)
+            tvStartStopLabel.text = "熄火"
+            tvStartStopSubLabel.text = "STOP"
+            tvStartStopLabel.setTextColor(COLOR_CENTER_ACTION_ACTIVE_TEXT)
+            tvStartStopSubLabel.setTextColor(COLOR_CENTER_ACTION_ACTIVE_TEXT)
+            viewStartStopDivider.setBackgroundColor(COLOR_CENTER_ACTION_DIVIDER)
+            return
+        }
+
+        btnStartStop.setBackgroundResource(R.drawable.bg_center_action)
+        tvStartStopLabel.text = "启动"
+        tvStartStopSubLabel.text = "START"
+        tvStartStopLabel.setTextColor(COLOR_RELAY_TEXT_MUTED)
+        tvStartStopSubLabel.setTextColor(COLOR_RELAY_TEXT_MUTED)
+        viewStartStopDivider.setBackgroundColor(COLOR_CENTER_ACTION_DIVIDER)
+    }
+
+    private fun styleRelayButton(
+        button: Button,
+        channel: RelayChannel?,
+        enabled: Boolean,
+        labelIndex: Int
+    ) {
+        val primaryLockButton = isPrimaryLockButton(labelIndex)
+        val statelessActionButton = isStatelessActionButton(labelIndex)
+        val airconDisplayState =
+            if (labelIndex == 6) resolveAirconDisplayState(channel) else AIRCON_DISPLAY_STATE_UNKNOWN
+        val waitingServerStatus =
+            labelIndex == 6 && airconDisplayState == AIRCON_DISPLAY_STATE_UNKNOWN
+        val displayStateWithoutController =
+            labelIndex == 6 && airconDisplayState != AIRCON_DISPLAY_STATE_UNKNOWN
+        val isOn = channel != null &&
+            (if (labelIndex == 6) airconDisplayState == 1 else channel.sta == 1)
+
+        val backgroundColor: Int
+        val textColor: Int
+        val strokeColor: Int
+
+        if (channel == null) {
+            backgroundColor = COLOR_RELAY_DISABLED
+            textColor = COLOR_RELAY_TEXT_DARK
+            strokeColor = COLOR_RELAY_STROKE_DISABLED
+        } else if (waitingServerStatus) {
+            backgroundColor = COLOR_RELAY_UNKNOWN
+            textColor = COLOR_RELAY_TEXT_WARNING
+            strokeColor = COLOR_RELAY_STROKE_WARNING
+        } else if (!enabled && !displayStateWithoutController) {
+            backgroundColor = COLOR_RELAY_DISABLED
+            textColor = COLOR_RELAY_TEXT_DARK
+            strokeColor = COLOR_RELAY_STROKE_DISABLED
+        } else if (primaryLockButton || statelessActionButton) {
+            backgroundColor = COLOR_RELAY_OFF
+            textColor = COLOR_RELAY_TEXT_MUTED
+            strokeColor = COLOR_RELAY_STROKE_OFF
+        } else if (isOn) {
+            backgroundColor = COLOR_RELAY_ON
+            textColor = COLOR_RELAY_TEXT_DARK
+            strokeColor = COLOR_RELAY_STROKE_ON
+        } else {
+            backgroundColor = COLOR_RELAY_OFF
+            textColor = COLOR_RELAY_TEXT_MUTED
+            strokeColor = COLOR_RELAY_STROKE_OFF
+        }
+
+        button.isPressed = false
+        button.isSelected = false
+        button.isActivated = false
+        button.backgroundTintList = ColorStateList.valueOf(backgroundColor)
+        button.setTextColor(textColor)
+        button.alpha =
+            if (enabled || displayStateWithoutController || waitingServerStatus) 1f else 0.92f
+        if (button is MaterialButton) {
+            button.strokeWidth = dp(2)
+            button.strokeColor = ColorStateList.valueOf(strokeColor)
+            button.rippleColor = ColorStateList.valueOf(strokeColor)
+            button.iconTint = ColorStateList.valueOf(textColor)
+        }
+    }
+
+    private fun requireController(): RelayController {
+        return controller ?: throw IllegalStateException("请先连接 MQTT")
+    }
+
+    private fun bindRelayButtons() {
+        val channels = resolveControlChannels()
+        bindButton(relayButtons[0], channels.unlock, 0)
+        bindButton(relayButtons[1], channels.lock, 1)
+        bindButton(relayButtons[2], channels.window, 2)
+        bindButton(relayButtons[3], channels.trunk, 3)
+        bindButton(relayButtons[4], channels.power, 4)
+        bindButton(relayButtons[5], channels.ignition, 5)
+        bindButton(relayButtons[6], channels.aircon, 6)
+        updateVehicleStatusViews(channels.power)
+    }
+
+    private fun channelAt(index: Int): RelayChannel? {
+        return runtime?.let { channelAt(it.channels, index) }
+    }
+
+    private fun channelAt(channels: List<RelayChannel>?, index: Int): RelayChannel? {
+        if (channels == null || index < 0 || index >= channels.size) {
+            return null
+        }
+        return channels[index]
+    }
+
+    private fun resolveControlChannels(): ResolvedControlChannels {
+        val occupied = HashSet<Int>()
+        val unlockChannel = resolveChannelByAction(occupied, "unlock", 0)
+        val lockChannel = resolveChannelByAction(occupied, "lock", 1)
+        val windowChannel = resolveChannelByAction(occupied, "window", 2)
+        val trunkChannel = resolveChannelByAction(occupied, "trunk", 3)
+        val powerChannel = resolveChannelByAction(occupied, "power", 4)
+        val ignitionChannel = resolveChannelByAction(occupied, "ignition", 5)
+        val airconChannel = resolveChannelByAction(occupied, "aircon", 6)
+        return ResolvedControlChannels(
+            unlockChannel,
+            lockChannel,
+            windowChannel,
+            trunkChannel,
+            powerChannel,
+            ignitionChannel,
+            airconChannel
+        )
+    }
+
+    private fun resolvePowerChannel(): RelayChannel? = resolveChannelByAction("power", 4)
+
+    private fun resolveIgnitionChannel(): RelayChannel? = resolveChannelByAction("ignition", 5)
+
+    private fun resolveAirconChannel(): RelayChannel? = resolveChannelByAction("aircon", 6)
+
+    private fun resolveAirconChannel(channels: List<RelayChannel>?): RelayChannel? {
+        return resolveChannelByAction(channels, HashSet(), "aircon", 6)
+    }
+
+    private fun resolveChannelByAction(action: String, fallbackIndex: Int): RelayChannel? {
+        val channels = runtime?.channels ?: return null
+        return resolveChannelByAction(channels, HashSet(), action, fallbackIndex)
+    }
+
+    private fun resolveChannelByAction(
+        occupied: MutableSet<Int>,
+        action: String,
+        fallbackIndex: Int
+    ): RelayChannel? {
+        val channels = runtime?.channels ?: return null
+        return resolveChannelByAction(channels, occupied, action, fallbackIndex)
+    }
+
+    private fun resolveChannelByAction(
+        channels: List<RelayChannel>?,
+        occupied: MutableSet<Int>,
+        action: String,
+        fallbackIndex: Int
+    ): RelayChannel? {
+        val matched = findChannelByAction(channels, occupied, action)
+        if (matched != null) {
+            occupied.add(matched.type)
+            return matched
+        }
+
+        val fallback = channelAt(channels, fallbackIndex)
+        if (fallback != null && !occupied.contains(fallback.type)) {
+            occupied.add(fallback.type)
+            return fallback
+        }
+        return null
+    }
+
+    private fun findChannelByAction(
+        channels: List<RelayChannel>?,
+        occupied: Set<Int>,
+        action: String
+    ): RelayChannel? {
+        if (channels == null) {
+            return null
+        }
+        for (channel in channels) {
+            if (occupied.contains(channel.type)) {
+                continue
+            }
+            if (matchesChannelAction(channel.name, action)) {
+                return channel
+            }
+        }
+        return null
+    }
+
+    private fun matchesChannelAction(rawName: String?, action: String): Boolean {
+        val name = normalizeChannelName(rawName)
+        return when (action) {
+            "unlock" -> name.contains("开锁") ||
+                name.contains("解锁") ||
+                name.contains("开门") ||
+                name.contains("unlock")
+            "lock" -> name.contains("关锁") ||
+                name.contains("闭锁") ||
+                name.contains("锁车") ||
+                name.contains("上锁") ||
+                (name.contains("lock") && !name.contains("unlock"))
+            "window" -> name.contains("升窗") ||
+                name.contains("关窗") ||
+                name.contains("车窗") ||
+                name.contains("window")
+            "trunk" -> name.contains("尾箱") ||
+                name.contains("尾门") ||
+                name.contains("后备箱") ||
+                name.contains("trunk")
+            "power" -> name.contains("通电") ||
+                name.contains("上电") ||
+                name.contains("acc") ||
+                name.contains("电源") ||
+                name.contains("power")
+            "ignition" -> name.contains("点火") ||
+                name.contains("启动") ||
+                name.contains("ignition") ||
+                name.contains("start")
+            "aircon" -> name.contains("空调") ||
+                name.contains("ac") ||
+                name.contains("aircondition") ||
+                name.contains("airconditioner") ||
+                name.contains("制冷") ||
+                name.contains("冷风") ||
+                name.contains("暖风")
+            else -> false
+        }
+    }
+
+    private fun normalizeChannelName(value: String?): String {
+        return value?.trim()?.toLowerCase(Locale.ROOT)
+            ?.replace(" ", "")
+            ?.replace("-", "")
+            ?.replace("_", "")
+            ?.replace("/", "")
+            ?.replace(".", "")
+            ?.replace("·", "")
+            .orEmpty()
+    }
+
+    private fun applyPrimaryLockSelection(labelIndex: Int) {
+        val nextSelection = sanitizePrimaryLockSelection(labelIndex)
+        if (nextSelection == PRIMARY_LOCK_SELECTION_NONE || primaryLockSelection == nextSelection) {
+            return
+        }
+        primaryLockSelection = nextSelection
+        tokenStore.savePrimaryLockSelection(primaryLockSelection)
+        updateVehicleStatusViews(resolvePowerChannel())
+    }
+
+    private fun isPrimaryLockButton(labelIndex: Int): Boolean {
+        return labelIndex == PRIMARY_LOCK_SELECTION_UNLOCK || labelIndex == PRIMARY_LOCK_SELECTION_LOCK
+    }
+
+    private fun updateVehicleStatusViews(powerChannel: RelayChannel?) {
+        tvDoorLockStatus.text = "门锁状态:" + resolveDoorLockStatusText()
+        tvPowerStatus.text = "通电状态:" + resolveVehiclePowerStatusText(powerChannel)
+    }
+
+    private fun resolveDoorLockStatusText(): String {
+        return if (primaryLockSelection == PRIMARY_LOCK_SELECTION_UNLOCK) "开启" else "关闭"
+    }
+
+    private fun resolveVehiclePowerStatusText(powerChannel: RelayChannel?): String {
+        if (powerChannel != null && isBinarySwitchState(powerChannel.sta)) {
+            val active = powerChannel.sta == 1
+            tokenStore.saveVehiclePowerState(active)
+            return if (active) "开启" else "关闭"
+        }
+
+        val savedPowerState = tokenStore.loadVehiclePowerState()
+        return if (savedPowerState == true) "开启" else "关闭"
+    }
+
+    private fun isStatelessActionButton(labelIndex: Int): Boolean {
+        return labelIndex == 2 || labelIndex == 3
+    }
+
+    private fun resolveAirconDisplayState(channel: RelayChannel?): Int {
+        if (channel == null ||
+            !serverConfirmedChannelTypes.contains(channel.type) ||
+            !isBinarySwitchState(channel.sta)
+        ) {
+            return AIRCON_DISPLAY_STATE_UNKNOWN
+        }
+        return channel.sta
+    }
+
+    private fun resolveAirconStateSubtitle(channel: RelayChannel?): String {
+        if (channel == null) {
+            return "未配置"
+        }
+        return when (resolveAirconDisplayState(channel)) {
+            1 -> "已开"
+            0 -> "已关"
+            else -> "未知"
+        }
+    }
+
+    private fun syncInitialAirconStateFromConfig() {
+        val airconChannel = resolveAirconChannel() ?: return
+        if (!isBinarySwitchState(airconChannel.sta)) {
+            return
+        }
+        serverConfirmedChannelTypes.add(airconChannel.type)
+    }
+
+    private fun isBinarySwitchState(state: Int): Boolean {
+        return state == 0 || state == 1
+    }
+
+    private fun mergeWidgetActionFromIntent(intent: Intent?) {
+        val widgetAction = RelayWidgetActions.resolveAction(intent)
+        if (!widgetAction.isNullOrEmpty()) {
+            pendingWidgetAction = widgetAction
+        }
+    }
+
+    private fun runPendingWidgetActionIfReady() {
+        val action = pendingWidgetAction
+        if (action.isNullOrEmpty() || controller == null || runtime == null) {
+            return
+        }
+
+        val target = resolveWidgetActionTarget(action)
+        clearPendingWidgetAction()
+        val targetChannel = target?.channel
+        if (target == null || targetChannel == null) {
+            showToastOnUiThread("桌面小组件未配置该功能")
+            return
+        }
+
+        applyPrimaryLockSelection(target.labelIndex)
+        val expectedState = resolveExpectedStateForTap(targetChannel)
+        runChannelTask(
+            targetChannel,
+            target.labelIndex,
+            "桌面小组件" + target.label,
+            expectedState,
+            resolveResultActionText(expectedState)
+        ) {
+            controller?.onChannelTap(targetChannel)
+        }
+    }
+
+    private fun resolveWidgetActionTarget(widgetAction: String?): WidgetActionTarget? {
+        val action = sanitizeWidgetAction(widgetAction) ?: return null
+        if (action == RelayWidgetActions.ACTION_UNLOCK) {
+            return WidgetActionTarget(resolveChannelByAction("unlock", 0), 0, "开锁")
+        }
+        if (action == RelayWidgetActions.ACTION_LOCK) {
+            return WidgetActionTarget(resolveChannelByAction("lock", 1), 1, "关锁")
+        }
+        return null
+    }
+
+    private fun sanitizeWidgetAction(widgetAction: String?): String? {
+        if (widgetAction == RelayWidgetActions.ACTION_UNLOCK ||
+            widgetAction == RelayWidgetActions.ACTION_LOCK
+        ) {
+            return widgetAction
+        }
+        return null
+    }
+
+    private fun clearPendingWidgetAction() {
+        pendingWidgetAction = null
+        intent?.removeExtra(RelayWidgetActions.EXTRA_WIDGET_ACTION)
+    }
+
+    private fun sanitizePrimaryLockSelection(value: Int): Int {
+        if (value == PRIMARY_LOCK_SELECTION_UNLOCK || value == PRIMARY_LOCK_SELECTION_LOCK) {
+            return value
+        }
+        return PRIMARY_LOCK_SELECTION_NONE
+    }
+
+    private fun bindButton(button: Button, channel: RelayChannel?, labelIndex: Int) {
+        if (channel == null) {
+            button.text = buildButtonLabel(null, labelIndex)
+            button.isEnabled = false
+            styleRelayButton(button, null, false, labelIndex)
+            button.setOnTouchListener(null)
+            button.setOnClickListener(null)
+            return
+        }
+
+        button.text = buildButtonLabel(channel, labelIndex)
+        button.isEnabled = controller != null
+        styleRelayButton(button, channel, controller != null, labelIndex)
+
+        val activeController = controller
+        if (activeController == null) {
+            button.setOnTouchListener(null)
+            button.setOnClickListener(null)
+            return
+        }
+
+        if (channel.mode == RelayMode.MOMENTARY && runtime?.isMomentaryNewFirmware() == false) {
+            button.setOnClickListener(null)
+            button.setOnTouchListener { _, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        applyPrimaryLockSelection(labelIndex)
+                        runChannelTask(
+                            channel,
+                            labelIndex,
+                            "通道" + (channel.type + 1) + " 按下",
+                            null,
+                            "执行"
+                        ) {
+                            activeController.pressDown(channel)
+                        }
+                        true
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        runChannelTask(
+                            channel,
+                            labelIndex,
+                            "通道" + (channel.type + 1) + " 松开",
+                            null,
+                            "执行"
+                        ) {
+                            activeController.pressUp(channel)
+                        }
+                        true
+                    }
+                    else -> false
+                }
+            }
+            return
+        }
+
+        button.setOnTouchListener(null)
+        button.setOnClickListener {
+            applyPrimaryLockSelection(labelIndex)
+            val expectedState = resolveExpectedStateForTap(channel)
+            runChannelTask(
+                channel,
+                labelIndex,
+                "操作通道" + (channel.type + 1),
+                expectedState,
+                resolveResultActionText(expectedState)
+            ) {
+                activeController.onChannelTap(channel)
+            }
+        }
+    }
+
+    private fun runChannelTask(
+        channel: RelayChannel?,
+        labelIndex: Int,
+        tag: String,
+        expectedState: Int?,
+        actionText: String,
+        action: ThrowingRunnable
+    ) {
+        val label = resolveChannelTitle(channel, labelIndex)
+        val requireServerConfirmation =
+            shouldRequireServerConfirmation(channel, labelIndex, expectedState)
+        if (requireServerConfirmation) {
+            registerPendingChannelAction(channel, label, expectedState, actionText)
+        }
+        ioExecutor.execute {
+            try {
+                appendLog("执行：$tag")
+                action.run()
+                if (!requireServerConfirmation) {
+                    showToastOnUiThread("$label 执行成功")
+                }
+            } catch (e: Exception) {
+                val channelType = channel?.type
+                if (channelType != null) {
+                    runOnUiThread { cancelPendingChannelAction(channelType) }
+                }
+                val message = formatErrorMessage(e)
+                appendLog("错误：$message")
+                showToastOnUiThread(message)
+            }
+        }
+    }
+
+    private fun registerPendingChannelAction(
+        channel: RelayChannel?,
+        label: String,
+        expectedState: Int?,
+        actionText: String
+    ) {
+        val channelType = channel?.type ?: return
+
+        cancelPendingChannelAction(channelType)
+        val pending = PendingChannelAction(channelType, label, expectedState, actionText)
+        pending.timeoutRunnable = Runnable {
+            val current = pendingChannelActions[channelType]
+            if (current === pending) {
+                pendingChannelActions.remove(channelType)
+                val message = "$label 状态未确认"
+                appendLog(message)
+                showToastOnUiThread(message)
+            }
+        }
+        pendingChannelActions[channelType] = pending
+        mainHandler.postDelayed(pending.timeoutRunnable!!, CHANNEL_ACTION_TIMEOUT_MS)
+    }
+
+    private fun cancelPendingChannelAction(channelType: Int) {
+        val pending = pendingChannelActions.remove(channelType)
+        pending?.timeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+    }
+
+    private fun clearPendingChannelActions() {
+        for (pending in pendingChannelActions.values) {
+            pending.timeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+        }
+        pendingChannelActions.clear()
+    }
+
+    private fun resolveExpectedStateForTap(channel: RelayChannel?): Int? {
+        if (channel == null) {
+            return null
+        }
+        if (channel.mode == RelayMode.SELF_LOCK) {
+            return if (channel.sta == 1) 0 else 1
+        }
+        if (channel.mode == RelayMode.INTERLOCK) {
+            return 1
+        }
+        return null
+    }
+
+    private fun resolveResultActionText(expectedState: Int?): String {
+        if (expectedState == null) {
+            return "执行"
+        }
+        return if (expectedState == 1) "开启" else "关闭"
+    }
+
+    private fun shouldRequireServerConfirmation(
+        channel: RelayChannel?,
+        labelIndex: Int,
+        expectedState: Int?
+    ): Boolean {
+        if (channel == null) {
+            return false
+        }
+        return expectedState != null || !isStatelessActionButton(labelIndex)
+    }
+
+    private fun snapshotChannelStates(): IntArray {
+        val channels = runtime?.channels ?: return IntArray(0)
+        val states = IntArray(channels.size)
+        for (i in channels.indices) {
+            states[i] = channels[i].sta
+        }
+        return states
+    }
+
+    private fun collectChannelStateChanges(previousStates: IntArray): List<ChannelStateChange> {
+        val changes = ArrayList<ChannelStateChange>()
+        val channels = runtime?.channels ?: return changes
+        for (i in channels.indices) {
+            val channel = channels[i]
+            val oldState = if (i < previousStates.size) previousStates[i] else channel.sta
+            if (oldState != channel.sta) {
+                changes.add(ChannelStateChange(channel.type, oldState, channel.sta))
+            }
+        }
+        return changes
+    }
+
+    private fun handleChannelStateChanges(changes: List<ChannelStateChange>) {
+        for (change in changes) {
+            val pending = pendingChannelActions.remove(change.channelType)
+            if (pending == null) {
+                maybeSyncAirconStateToServer(change.channelType, change.newState)
+                continue
+            }
+            pending.timeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+            val message = buildChannelStatusMessage(pending, change.newState)
+            appendLog(message)
+            showToastOnUiThread(message)
+            maybeSyncAirconStateToServer(change.channelType, change.newState)
+        }
+    }
+
+    private fun handleChannelFeedbackAcknowledgements(channelTypes: Set<Int>) {
+        for (channelType in channelTypes) {
+            val pending = pendingChannelActions.remove(channelType) ?: continue
+            pending.timeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+            val currentState = resolveCurrentChannelState(channelType)
+            val message = buildChannelStatusMessage(pending, currentState)
+            appendLog(message)
+            showToastOnUiThread(message)
+            maybeSyncAirconStateToServer(channelType, currentState)
+        }
+    }
+
+    private fun resolveCurrentChannelState(channelType: Int): Int {
+        return channelAt(channelType)?.sta ?: 0
+    }
+
+    private fun buildChannelStatusMessage(pending: PendingChannelAction, newState: Int): String {
+        val currentStateText = formatChannelStateText(newState)
+        if (pending.expectedState == null) {
+            return pending.label + " 执行成功"
+        }
+        if (pending.expectedState == newState) {
+            return pending.label + pending.actionText + "成功"
+        }
+        return pending.label + " 状态异常，当前已" + currentStateText
+    }
+
+    private fun formatChannelStateText(state: Int): String {
+        return if (state == 1) "开启" else "关闭"
+    }
+
+    private fun showToastOnUiThread(message: String) {
+        runOnUiThread {
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun buildButtonLabel(channel: RelayChannel?, index: Int): CharSequence {
+        val title = resolveChannelTitle(channel, index)
+        val subtitle =
+            if (index == 6) resolveAirconStateSubtitle(channel) else defaultChannelSubtitle(index)
+        if (subtitle.isEmpty()) {
+            return title
+        }
+
+        val builder = SpannableStringBuilder()
+        builder.append(title)
+        builder.setSpan(StyleSpan(Typeface.BOLD), 0, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        val subtitleStart = builder.length
+        builder.append('\n').append(subtitle)
+        builder.setSpan(
+            RelativeSizeSpan(0.74f),
+            subtitleStart + 1,
+            builder.length,
+            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
+        return builder
+    }
+
+    private fun resolveChannelTitle(channel: RelayChannel?, index: Int): String {
+        val fallback = defaultChannelTitle(index)
+        val channelName = channel?.name ?: return fallback
+
+        val name = channelName.trim()
+        if (name.isEmpty() || name == "通道" + (index + 1)) {
+            return fallback
+        }
+        return name
+    }
+
+    private fun defaultChannelTitle(index: Int): String {
+        if (index < 0 || index >= DEFAULT_CHANNEL_TITLES.size) {
+            return "通道" + (index + 1)
+        }
+        return DEFAULT_CHANNEL_TITLES[index]
+    }
+
+    private fun defaultChannelSubtitle(index: Int): String {
+        if (index < 0 || index >= DEFAULT_CHANNEL_SUBTITLES.size) {
+            return ""
+        }
+        return DEFAULT_CHANNEL_SUBTITLES[index]
+    }
+
+    private fun dp(value: Int): Int {
+        return Math.round(value * resources.displayMetrics.density)
+    }
+
+    private fun updateVoltageText() {
+        val voltage = runtime?.voltageText?.takeIf { it.trim().isNotEmpty() } ?: "-"
+        tvVoltage.text = "电压：$voltage"
+    }
+
+    private fun logChannelConfigs() {
+        val channels = runtime?.channels
+        if (channels == null || channels.isEmpty()) {
+            appendLog("未解析到模块按钮配置")
+            return
+        }
+
+        for (i in channels.indices) {
+            val channel = channels[i]
+            val stateText = if (channel.sta == 1) "开启" else "关闭"
+            val extra = if (channel.offTime == null) "" else "，延时=" + channel.offTime + "秒"
+            appendLog("按钮[" + (i + 1) + "] " + channel.name + " / " + channel.mode.label + " / " + stateText + extra)
+        }
+    }
+
+    private fun resolveDeviceIdForLoad(): String {
+        val devId = tokenStore.loadSavedDeviceId().trim()
+        if (devId.isNotEmpty()) {
+            return devId
+        }
+        runOnUiThread { showLoginDialog(true) }
+        throw IllegalStateException("请先通过账号密码获取设备码")
+    }
+
+    private fun queryFirstDeviceFromList(): DeviceInfo {
+        val devices = queryDeviceListFromApi()
+        appendLog("设备列表查询成功，共 " + devices.size + " 台")
+        val previewCount = minOf(devices.size, 5)
+        for (i in 0 until previewCount) {
+            appendLog("设备[" + (i + 1) + "] " + describeDevice(devices[i]))
+        }
+        if (devices.size > previewCount) {
+            appendLog("仅展示前 " + previewCount + " 台设备，可手动填写其他 devId")
+        }
+        return devices.first()
+    }
+
+    private fun queryDeviceConfigFromApi(devId: String): DeviceInfo {
+        val call = api.getDevsConf(DeviceQuery(VendorConfig.SHOP_ID, devId))
+        val response = call.execute()
+        val body = response.body()
+        val list = body?.data?.list
+        if (!response.isSuccessful || body?.code != "200" || list == null || list.isEmpty()) {
+            throw IllegalStateException(body?.msg ?: "查询设备失败")
+        }
+        return list[0]
+    }
+
+    private fun queryDeviceListFromApi(): List<DeviceInfo> {
+        val call = api.listDevicesByApp(DeviceListByAppQuery(VendorConfig.SHOP_ID))
+        val response = call.execute()
+        val body = response.body()
+        val devices = body?.data
+        if (!response.isSuccessful || body?.code != "200" || devices == null || devices.isEmpty()) {
+            throw IllegalStateException(body?.msg ?: "查询设备列表失败")
+        }
+        return devices
+    }
+
+    private fun bindActiveDeviceMetadata(device: DeviceInfo?, fallbackDevId: String) {
+        currentDeviceId = device?.devId?.trim()?.takeIf { it.isNotEmpty() }
+            ?: fallbackDevId.trim()
+        currentProductId = device?.prodId?.trim() ?: ""
+        currentDeviceStatus = device?.status
+    }
+
+    private fun captureServerConfigSnapshot(device: DeviceInfo?) {
+        if (device == null) {
+            serverConfigChannelStates = IntArray(0)
+            return
+        }
+
+        try {
+            val snapshot = RelayRuntimeFactory.build(device, "", VendorConfig.DEFAULT_SID)
+            val channels = snapshot.channels
+            if (channels.isEmpty()) {
+                serverConfigChannelStates = IntArray(0)
+                return
+            }
+
+            val states = IntArray(channels.size)
+            for (i in channels.indices) {
+                states[i] = channels[i].sta
+            }
+            serverConfigChannelStates = states
+        } catch (ignored: Exception) {
+            serverConfigChannelStates = IntArray(0)
+        }
+    }
+
+    private fun refreshAirconStateFromServer(): Boolean {
+        if (runtime == null) {
+            return false
+        }
+
+        val devId = if (currentDeviceId.trim().isEmpty()) {
+            tokenStore.loadSavedDeviceId().trim()
+        } else {
+            currentDeviceId.trim()
+        }
+        if (devId.isEmpty()) {
+            return false
+        }
+
+        val device = queryDeviceConfigFromApi(devId)
+        bindActiveDeviceMetadata(device, devId)
+        return applyAirconStateFromServer(device)
+    }
+
+    private fun applyAirconStateFromServer(device: DeviceInfo?): Boolean {
+        val activeRuntime = runtime ?: return false
+        if (device == null) {
+            return false
+        }
+
+        captureServerConfigSnapshot(device)
+
+        val snapshot = try {
+            RelayRuntimeFactory.build(device, activeRuntime.userCode, activeRuntime.controlSid)
+        } catch (ignored: Exception) {
+            return false
+        }
+
+        val serverAircon = resolveAirconChannel(snapshot.channels) ?: return false
+        if (!isBinarySwitchState(serverAircon.sta)) {
+            return false
+        }
+
+        val target = channelAt(serverAircon.type) ?: return false
+        val changed = target.sta != serverAircon.sta
+        val confirmed = serverConfirmedChannelTypes.add(target.type)
+        target.sta = serverAircon.sta
+        appendLog("已从服务器刷新空调状态：" + formatChannelStateText(serverAircon.sta))
+        return changed || confirmed
+    }
+
+    private fun maybeSyncAirconStateToServer(channelType: Int?, newState: Int) {
+        if (channelType == null || !isBinarySwitchState(newState) || runtime == null) {
+            return
+        }
+
+        val airconChannel = resolveAirconChannel() ?: return
+        if (airconChannel.type != channelType) {
+            return
+        }
+
+        val serverState = resolveServerConfigState(channelType)
+        if (serverState != null && serverState == newState) {
+            return
+        }
+
+        ioExecutor.execute {
+            try {
+                syncAirconStateToServer(channelType, newState)
+            } catch (e: Exception) {
+                appendLog("同步空调状态到服务器失败：" + formatErrorMessage(e))
+            }
+        }
+    }
+
+    private fun syncAirconStateToServer(channelType: Int, newState: Int) {
+        if (runtime == null) {
+            return
+        }
+
+        val devId = currentDeviceId.trim()
+        val prodId = currentProductId.trim()
+        if (devId.isEmpty() || prodId.isEmpty()) {
+            return
+        }
+
+        val states = snapshotServerConfigStates(channelType, newState)
+        val call = api.saveDevConf(
+            SaveDeviceConfigRequest(
+                prodId,
+                currentDeviceStatus ?: 1,
+                VendorConfig.SHOP_ID,
+                devId,
+                buildServerConfigPayload(states)
+            )
+        )
+        val response = call.execute()
+        val body = response.body()
+        if (!response.isSuccessful || body == null || body.code != "200") {
+            throw IllegalStateException(body?.msg ?: "同步设备配置失败")
+        }
+
+        serverConfigChannelStates = states
+        appendLog("已同步空调状态到服务器：" + formatChannelStateText(newState))
+    }
+
+    private fun resolveServerConfigState(channelType: Int): Int? {
+        if (channelType < 0 || channelType >= serverConfigChannelStates.size) {
+            return null
+        }
+        return serverConfigChannelStates[channelType]
+    }
+
+    private fun snapshotServerConfigStates(channelType: Int, newState: Int): IntArray {
+        val channels = runtime?.channels
+        val size = channels?.size ?: 0
+        val states = IntArray(size)
+        for (i in 0 until size) {
+            states[i] = if (i < serverConfigChannelStates.size) {
+                serverConfigChannelStates[i]
+            } else {
+                channels?.get(i)?.sta ?: 0
+            }
+        }
+        if (channelType in states.indices) {
+            states[channelType] = newState
+        }
+        return states
+    }
+
+    private fun buildServerConfigPayload(states: IntArray): String {
+        val lu = JsonArray()
+        for (state in states) {
+            val item = JsonObject()
+            item.addProperty("sta", state)
+            lu.add(item)
+        }
+        val conf = JsonObject()
+        conf.add("lu", lu)
+        return conf.toString()
+    }
+
+    private fun populateDeviceStatusIfMissing(devId: String?, device: DeviceInfo?) {
+        val targetDevice = device ?: return
+        if (targetDevice.status != null || devId.isNullOrBlank()) {
+            return
+        }
+
+        val targetDevId = devId.trim()
+        val devices = queryDeviceListFromApi()
+        for (item in devices) {
+            val itemDevId = item.devId ?: continue
+            if (targetDevId != itemDevId.trim()) {
+                continue
+            }
+
+            targetDevice.status = item.status
+            if (targetDevice.devName.isNullOrBlank() && item.devName != null) {
+                targetDevice.devName = item.devName
+            }
+            if (targetDevice.code.isNullOrBlank() && item.code != null) {
+                targetDevice.code = item.code
+            }
+            appendLog("已从设备列表补充设备在线状态：" + deviceStatusText(targetDevice))
+            return
+        }
+    }
+
+    private fun isDeviceOnline(device: DeviceInfo?): Boolean {
+        return device?.status == 1
+    }
+
+    private fun deviceStatusText(device: DeviceInfo?): String {
+        if (device?.status == null) {
+            return "未知"
+        }
+        return if (isDeviceOnline(device)) "在线" else "离线"
+    }
+
+    private fun showDeviceOfflineDialog() {
+        if (deviceOfflineDialogShowing || isFinishing || isDestroyed) {
+            return
+        }
+
+        deviceOfflineDialogShowing = true
+        AlertDialog.Builder(this)
+            .setTitle("提示")
+            .setMessage("设备不在线")
+            .setCancelable(true)
+            .setPositiveButton("确定") { dialog, _ -> dialog.dismiss() }
+            .setOnDismissListener { deviceOfflineDialogShowing = false }
+            .show()
+    }
+
+    private fun resetDeviceSession() {
+        clearPendingChannelActions()
+        cancelRefreshFeedback()
+        serverConfirmedChannelTypes.clear()
+        disconnectMqttQuietly()
+        controller = null
+        runtime = null
+        currentDeviceId = ""
+        currentProductId = ""
+        currentDeviceStatus = null
+        serverConfigChannelStates = IntArray(0)
+    }
+
+    private fun disconnectMqttQuietly() {
+        val manager = mqtt ?: return
+        try {
+            manager.disconnect()
+        } catch (ignored: Exception) {
+        } finally {
+            mqtt = null
+        }
+    }
+
+    private fun describeDevice(device: DeviceInfo?): String {
+        if (device == null) {
+            return "-"
+        }
+
+        val name = device.devName?.trim()?.takeIf { it.isNotEmpty() } ?: "未命名设备"
+        val devId = device.devId?.trim()?.takeIf { it.isNotEmpty() } ?: "-"
+        val code = device.code?.trim()?.takeIf { it.isNotEmpty() } ?: "-"
+        return "$name（devId=$devId，编码=$code，状态=${deviceStatusText(device)}）"
+    }
+
+    private fun runTask(tag: String, action: ThrowingRunnable) {
+        ioExecutor.execute {
+            try {
+                appendLog("执行：$tag")
+                action.run()
+            } catch (e: Exception) {
+                val message = formatErrorMessage(e)
+                appendLog("错误：$message")
+                runOnUiThread {
+                    Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    private fun ensureVendorConfigReadyForApi() {
+        requireConfigured(VendorConfig.BASE_URL, "YOUR_HOST", "服务地址 BASE_URL")
+        requireConfigured(VendorConfig.SHOP_ID, "YOUR_SHOP_ID", "店铺 ID")
+        requireConfigured(VendorConfig.CLIENT_ID, "YOUR_CLIENT_ID", "CLIENT_ID")
+        requireConfigured(VendorConfig.CLIENT_SECRET, "YOUR_CLIENT_SECRET", "CLIENT_SECRET")
+    }
+
+    private fun ensureVendorConfigReadyForMqtt() {
+        requireConfigured(VendorConfig.MQTT_URL, "YOUR_HOST", "MQTT 地址")
+        requireConfigured(VendorConfig.MQTT_USERNAME, "YOUR_MQTT_USERNAME", "MQTT 用户名")
+        requireConfigured(VendorConfig.MQTT_PASSWORD, "YOUR_MQTT_PASSWORD", "MQTT 密码")
+        requireConfigured(VendorConfig.DEFAULT_SID, "YOUR_DEFAULT_SID", "默认 SID")
+    }
+
+    private fun requireConfigured(value: String?, placeholder: String, label: String) {
+        if (value.isNullOrBlank() || value.contains(placeholder) || value.startsWith("YOUR_")) {
+            throw IllegalStateException("请先在 VendorConfig 中配置$label")
+        }
+    }
+
+    private fun formatErrorMessage(e: Exception): String {
+        var cause: Throwable = e
+        while (cause.cause != null && cause.cause !== cause) {
+            cause = cause.cause!!
+        }
+
+        val rawMessage = cause.message
+        if (cause is java.net.UnknownHostException ||
+            rawMessage?.contains("Unable to resolve host") == true
+        ) {
+            val host = extractHost(rawMessage)
+            if (host.equals("YOUR_HOST", ignoreCase = true)) {
+                return "无法解析主机地址：请先在 VendorConfig 中把 YOUR_HOST 替换为真实服务器域名或 IP"
+            }
+            return if (host.isEmpty()) "无法解析主机地址" else "无法解析主机：$host"
+        }
+
+        return if (rawMessage.isNullOrBlank()) "未知错误" else rawMessage
+    }
+
+    private fun extractHost(message: String?): String {
+        if (message == null) {
+            return ""
+        }
+
+        val start = message.indexOf('"')
+        if (start >= 0) {
+            val end = message.indexOf('"', start + 1)
+            if (end > start) {
+                return message.substring(start + 1, end).trim()
+            }
+        }
+
+        return message.trim()
+    }
+
+    @Suppress("UNUSED_PARAMETER")
+    private fun appendLog(msg: String) {
+    }
+
+    private fun maybeShowDevicePrompt() {
+        if (devicePromptShowing) {
+            return
+        }
+        val savedDeviceId = tokenStore.loadSavedDeviceId().trim()
+        if (savedDeviceId.isEmpty()) {
+            showLoginDialog(true)
+            return
+        }
+        appendLog("检测到本地设备码，开始自动加载设备")
+        runTask("自动加载设备") { loadDevice() }
+    }
+
+    private class ResolvedControlChannels(
+        val unlock: RelayChannel?,
+        val lock: RelayChannel?,
+        val window: RelayChannel?,
+        val trunk: RelayChannel?,
+        val power: RelayChannel?,
+        val ignition: RelayChannel?,
+        val aircon: RelayChannel?
+    )
+
+    private class PendingChannelAction(
+        val channelType: Int,
+        val label: String,
+        val expectedState: Int?,
+        val actionText: String
+    ) {
+        var timeoutRunnable: Runnable? = null
+    }
+
+    private class WidgetActionTarget(
+        val channel: RelayChannel?,
+        val labelIndex: Int,
+        val label: String
+    )
+
+    private class ChannelStateChange(
+        val channelType: Int,
+        val oldState: Int,
+        val newState: Int
+    )
+
+    private fun interface ThrowingRunnable {
+        fun run()
+    }
+
+    companion object {
+        private val COLOR_RELAY_ON = Color.parseColor("#DDF7F5")
+        private val COLOR_RELAY_OFF = Color.parseColor("#FBFFFF")
+        private val COLOR_RELAY_DISABLED = Color.parseColor("#EEF6F7")
+        private val COLOR_RELAY_TEXT_DARK = Color.parseColor("#35555E")
+        private val COLOR_RELAY_TEXT_MUTED = Color.parseColor("#78AFB8")
+        private val COLOR_RELAY_TEXT_WARNING = Color.parseColor("#8B6723")
+        private val COLOR_RELAY_STROKE_ON = Color.parseColor("#8FD7DC")
+        private val COLOR_RELAY_STROKE_OFF = Color.parseColor("#CBEAEC")
+        private val COLOR_RELAY_STROKE_DISABLED = Color.parseColor("#DCECEE")
+        private val COLOR_RELAY_UNKNOWN = Color.parseColor("#FFF6E8")
+        private val COLOR_RELAY_STROKE_WARNING = Color.parseColor("#E6C685")
+        private val COLOR_SURFACE = Color.parseColor("#F6FBFC")
+        private val COLOR_CENTER_ACTION_ACTIVE_TEXT = Color.parseColor("#35555E")
+        private val COLOR_CENTER_ACTION_DIVIDER = Color.parseColor("#CBEAEC")
+
+        private const val CHANNEL_ACTION_TIMEOUT_MS = 6000L
+        private const val REFRESH_RESULT_TIMEOUT_MS = 6000L
+        private const val CENTER_ACTION_DELAY_UNLOCK_TO_POWER_MS = 2000L
+        private const val CENTER_ACTION_DELAY_POWER_TO_IGNITION_MS = 3000L
+        private const val PRIMARY_LOCK_SELECTION_NONE = -1
+        private const val PRIMARY_LOCK_SELECTION_UNLOCK = 0
+        private const val PRIMARY_LOCK_SELECTION_LOCK = 1
+        private const val AIRCON_DISPLAY_STATE_UNKNOWN = -1
+        private const val STATE_PENDING_WIDGET_ACTION = "pending_widget_action"
+
+        private val DEFAULT_CHANNEL_TITLES = arrayOf(
+            "开锁", "关锁", "升窗", "尾箱", "通电", "点火", "空调"
+        )
+        private val DEFAULT_CHANNEL_SUBTITLES = arrayOf(
+            "UNLOCK", "LOCK", "WINDOW", "TRUNK"
+        )
+    }
+}

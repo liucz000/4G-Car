@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">4G-Car</string>
+    <string name="title_device_uninitialized">未初始</string>
+    <string name="action_refresh_data">刷新数据</string>
+    <string name="action_logout">退出账号</string>
+    <string name="label_device_placeholder">设备：未初始</string>
+    <string name="title_device_online">设备：%1$s（在线）</string>
+    <string name="title_device_offline">设备：%1$s（离线）</string>
+    <string name="label_voltage_placeholder">电压：-</string>
+    <string name="channel_1">通道1</string>
+    <string name="channel_2">通道2</string>
+    <string name="channel_3">通道3</string>
+    <string name="channel_4">通道4</string>
+    <string name="channel_5">通道5</string>
+    <string name="channel_6">通道6</string>
+    <string name="channel_7">通道7</string>
+    <string name="action_unlock_cn">开锁</string>
+    <string name="action_unlock_en">UNLOCK</string>
+    <string name="action_lock_cn">关锁</string>
+    <string name="action_lock_en">LOCK</string>
+    <string name="action_window_cn">升窗</string>
+    <string name="action_window_en">WINDOW</string>
+    <string name="action_trunk_cn">尾箱</string>
+    <string name="action_trunk_en">TRUNK</string>
+    <string name="action_start_stop">START
+STOP</string>
+    <string name="section_other_controls">其他控制</string>
+    <string name="section_runtime_log">运行日志</string>
+    <string name="widget_relay_title">快捷控车</string>
+    <string name="widget_relay_subtitle">点击按钮直接后台执行</string>
+    <string name="widget_relay_description">桌面快捷开锁和关锁小组件</string>
+    <string name="widget_notification_channel_name">桌面控车服务</string>
+    <string name="widget_notification_channel_description">用于后台执行桌面小组件的开锁和关锁指令</string>
+    <string name="widget_status_idle">点击按钮后台执行</string>
+    <string name="widget_status_unlock_sending">开锁指令发送中</string>
+    <string name="widget_status_lock_sending">关锁指令发送中</string>
+    <string name="widget_status_sending_suffix">指令发送中</string>
+    <string name="widget_error_host">无法解析主机地址</string>
+    <string name="widget_error_unknown">未知错误</string>
+</resources>
