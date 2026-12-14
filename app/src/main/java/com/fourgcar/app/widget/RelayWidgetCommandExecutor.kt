@@ -291,7 +291,7 @@ class RelayWidgetCommandExecutor(context: Context) {
     }
 
     private fun normalizeChannelName(value: String?): String {
-        return value?.trim()?.toLowerCase(Locale.ROOT)
+        return value?.trim()?.lowercase(Locale.ROOT)
             ?.replace(" ", "")
             ?.replace("-", "")
             ?.replace("_", "")

@@ -26,8 +26,8 @@ class VoltageConfig(
                 val fix = config?.fix
                 if (fat != null && fix != null && fat != 0) {
                     numeric = (numeric + fix) / fat
-                } else if (!value.contains(".") && kotlin.math.abs(numeric) >= 100d) {
-                    numeric /= 100d
+                } else if (!value.contains(".") && kotlin.math.abs(numeric) >= 100.0) {
+                    numeric /= 100.0
                 }
                 String.format(Locale.US, "%.2f V", numeric)
             } catch (ignored: Exception) {
