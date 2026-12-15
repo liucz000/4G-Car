@@ -1763,6 +1763,31 @@ class MainActivity : AppCompatActivity() {
         return conf.toString()
     }
 
+    private fun confirmResetDevice() {
+        if (controller == null) {
+            showToastOnUiThread("请先连接 MQTT")
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("设备复位")
+            .setMessage("确定要复位该设备吗？")
+            .setNegativeButton("取消", null)
+            .setPositiveButton("确定") { _, _ ->
+                ioExecutor.execute {
+                    try {
+                        requireController().resetDevice()
+                        appendLog("已下发设备复位指令")
+                        showToastOnUiThread("复位指令已下发")
+                    } catch (e: Exception) {
+                        val message = formatErrorMessage(e)
+                        appendLog("错误：$message")
+                        showToastOnUiThread(message)
+                    }
+                }
+            }
+            .show()
+    }
+
     private fun openChannelSettings() {
         val deviceId = currentDeviceId.trim().ifEmpty {
             tokenStore.loadSavedDeviceId().trim()
