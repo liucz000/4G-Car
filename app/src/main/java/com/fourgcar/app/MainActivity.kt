@@ -37,6 +37,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.fourgcar.app.api.ApiClient
 import com.fourgcar.app.api.RelayApiService
 import com.fourgcar.app.model.ApiEnvelope
+import com.fourgcar.app.model.ConfScnQuery
 import com.fourgcar.app.model.DeviceInfo
 import com.fourgcar.app.model.DeviceListByAppQuery
 import com.fourgcar.app.model.DeviceListPayload
@@ -55,8 +56,10 @@ import com.fourgcar.app.widget.RelayWidgetActions
 import com.google.android.material.button.MaterialButton
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 import java.util.HashSet
 import java.util.Locale
+import kotlin.math.max
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -100,6 +103,11 @@ class MainActivity : AppCompatActivity() {
     private var pendingWidgetAction: String? = null
     private var pendingConfigSync = false
     private val homeButtonBindings = HashMap<Int, Int>()
+    private var centerBinding: Int? = null
+    @Volatile
+    private var windowUpSeconds = 3f
+    @Volatile
+    private var windowDownSeconds = 3f
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -121,8 +129,7 @@ class MainActivity : AppCompatActivity() {
             findViewById<Button>(R.id.btnRelay3),
             findViewById<Button>(R.id.btnRelay4),
             findViewById<Button>(R.id.btnRelay5),
-            findViewById<Button>(R.id.btnRelay6),
-            findViewById<Button>(R.id.btnRelay7)
+            findViewById<Button>(R.id.btnRelay6)
         )
 
         tokenStore = TokenStore(applicationContext)
@@ -619,6 +626,7 @@ class MainActivity : AppCompatActivity() {
         bindActiveDeviceMetadata(device, devId)
         captureServerConfigSnapshot(device)
         runtime = RelayRuntimeFactory.build(device, userCode, VendorConfig.DEFAULT_SID)
+        loadWindowTimings(devId)
         syncInitialAirconStateFromConfig()
 
         runOnUiThread {
@@ -753,16 +761,51 @@ class MainActivity : AppCompatActivity() {
         centerActionActive = tokenStore.isCenterActionActive()
         applyCenterActionState()
         btnStartStop.setOnClickListener { toggleCenterActionState() }
+        btnStartStop.setOnLongClickListener {
+            showFunctionChooser(centerBinding) { value -> applyCenterBinding(value) }
+            true
+        }
     }
 
     private fun toggleCenterActionState() {
         if (centerActionRunning) {
             return
         }
-        if (controller == null || runtime == null) {
+        val activeController = controller ?: run {
             showToastOnUiThread("请先连接 MQTT")
             return
         }
+        if (runtime == null) {
+            showToastOnUiThread("请先连接 MQTT")
+            return
+        }
+
+        val binding = centerBinding
+        if (binding != null) {
+            when {
+                binding == WINDOW_UP -> performWindowAction(true)
+                binding == WINDOW_DOWN -> performWindowAction(false)
+                else -> {
+                    val channel = channelAt(binding)
+                    if (channel == null) {
+                        showToastOnUiThread("未配置功能")
+                        return
+                    }
+                    val expectedState = resolveExpectedStateForTap(channel)
+                    runChannelTask(
+                        channel,
+                        channel.type,
+                        "操作" + resolveChannelTitle(channel, channel.type),
+                        expectedState,
+                        resolveResultActionText(expectedState)
+                    ) {
+                        activeController.onChannelTap(channel)
+                    }
+                }
+            }
+            return
+        }
+
         if (centerActionActive) {
             executeCenterStopSequence()
             return
@@ -870,6 +913,21 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyCenterActionState() {
+        val binding = centerBinding
+        if (binding != null) {
+            btnStartStop.setBackgroundResource(R.drawable.bg_center_action)
+            tvStartStopLabel.text = when (binding) {
+                WINDOW_UP -> "升窗"
+                WINDOW_DOWN -> "降窗"
+                else -> resolveChannelTitle(channelAt(binding), binding)
+            }
+            tvStartStopSubLabel.text = ""
+            tvStartStopLabel.setTextColor(COLOR_RELAY_TEXT_MUTED)
+            tvStartStopSubLabel.setTextColor(COLOR_RELAY_TEXT_MUTED)
+            viewStartStopDivider.visibility = View.GONE
+            return
+        }
+        viewStartStopDivider.visibility = View.VISIBLE
         if (centerActionActive) {
             btnStartStop.setBackgroundResource(R.drawable.bg_center_action_active)
             tvStartStopLabel.text = "熄火"
@@ -956,37 +1014,98 @@ class MainActivity : AppCompatActivity() {
 
     private fun bindRelayButtons() {
         val channels = resolveControlChannels()
-        bindButton(relayButtons[0], channels.unlock, 0)
-        bindButton(relayButtons[1], channels.lock, 1)
-        bindButton(relayButtons[2], channels.window, 2)
-        bindButton(relayButtons[3], channels.trunk, 3)
+        bindHomeButton(relayButtons[0], 0, channels.unlock)
+        bindHomeButton(relayButtons[1], 1, channels.lock)
+        bindHomeButton(relayButtons[2], 2, channels.window)
+        bindHomeButton(relayButtons[3], 3, channels.trunk)
         bindButton(relayButtons[4], channels.power, 4)
         bindButton(relayButtons[5], channels.ignition, 5)
-        bindButton(relayButtons[6], channels.aircon, 6)
         updateVehicleStatusViews(channels.power)
+    }
+
+    private fun bindHomeButton(button: Button, slot: Int, fallbackChannel: RelayChannel?) {
+        when (homeButtonBindings[slot]) {
+            WINDOW_UP -> bindWindowButton(button, slot, true)
+            WINDOW_DOWN -> bindWindowButton(button, slot, false)
+            else -> bindButton(button, fallbackChannel, slot)
+        }
+    }
+
+    private fun bindWindowButton(button: Button, slot: Int, up: Boolean) {
+        val title = windowTitle(if (up) WINDOW_UP else WINDOW_DOWN)
+        val synthetic = RelayChannel(
+            SPECIAL_CHANNEL_TYPE_BASE + if (up) 0 else 1,
+            title,
+            0,
+            RelayMode.SELF_LOCK,
+            null,
+            null,
+            null,
+            null
+        )
+        button.visibility = View.VISIBLE
+        button.text = title
+        button.isEnabled = controller != null
+        styleRelayButton(button, synthetic, controller != null, slot)
+        button.setOnTouchListener(null)
+        button.setOnClickListener(
+            if (controller == null) null else View.OnClickListener { performWindowAction(up) }
+        )
+    }
+
+    private fun windowTitle(value: Int): String {
+        return if (value == WINDOW_UP) "升窗" else "降窗"
+    }
+
+    private fun performWindowAction(up: Boolean) {
+        val activeController = controller
+        if (activeController == null) {
+            showToastOnUiThread("请先连接 MQTT")
+            return
+        }
+        val targetType = if (up) 0 else 1
+        val channel = runtime?.channels?.firstOrNull { it.type == targetType }
+        if (channel == null || channel.mode == RelayMode.HIDDEN) {
+            showToastOnUiThread("未配置车窗通道")
+            return
+        }
+        val seconds = if (up) windowUpSeconds else windowDownSeconds
+        val title = if (up) "升窗" else "降窗"
+        ioExecutor.execute {
+            try {
+                activeController.pulseChannel(channel, seconds)
+                showToastOnUiThread(title + " 已执行")
+            } catch (e: Exception) {
+                showToastOnUiThread(formatErrorMessage(e))
+            }
+        }
     }
 
     private fun loadHomeButtonBindings() {
         homeButtonBindings.clear()
         for (slot in HOME_BINDING_SLOTS) {
-            val channelType = tokenStore.loadHomeButtonBinding(slot)
-            if (channelType >= 0) {
-                homeButtonBindings[slot] = channelType
+            val value = tokenStore.loadHomeButtonBinding(slot)
+            if (value >= 0) {
+                homeButtonBindings[slot] = value
             }
         }
+        val centerValue = tokenStore.loadHomeButtonBinding(CENTER_BINDING_SLOT)
+        centerBinding = if (centerValue >= 0) centerValue else null
     }
 
     private fun setupHomeButtonLongPress() {
         for (slot in HOME_BINDING_SLOTS) {
             val button = relayButtons.getOrNull(slot) ?: continue
             button.setOnLongClickListener {
-                showFunctionPicker(slot)
+                showFunctionChooser(homeButtonBindings[slot]) { value ->
+                    applyHomeButtonBinding(slot, value)
+                }
                 true
             }
         }
     }
 
-    private fun showFunctionPicker(slot: Int) {
+    private fun showFunctionChooser(current: Int?, onSelected: (Int?) -> Unit) {
         val channels = runtime?.channels
         if (channels.isNullOrEmpty()) {
             showToastOnUiThread("请先加载设备")
@@ -995,6 +1114,8 @@ class MainActivity : AppCompatActivity() {
 
         val items = ArrayList<String>()
         items.add("恢复默认")
+        items.add(functionItemLabel("升窗", WINDOW_UP, current))
+        items.add(functionItemLabel("降窗", WINDOW_DOWN, current))
         for (channel in channels) {
             val title = resolveChannelTitle(channel, channel.type)
             val label = StringBuilder()
@@ -1002,7 +1123,7 @@ class MainActivity : AppCompatActivity() {
             if (channel.mode == RelayMode.HIDDEN) {
                 label.append("（隐藏）")
             }
-            if (homeButtonBindings[slot] == channel.type) {
+            if (current == channel.type) {
                 label.append("（当前）")
             }
             items.add(label.toString())
@@ -1011,19 +1132,23 @@ class MainActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setTitle("选择功能")
             .setItems(items.toTypedArray()) { _, which ->
-                if (which == 0) {
-                    applyHomeButtonBinding(slot, null)
-                } else {
-                    val channel = channels.getOrNull(which - 1) ?: return@setItems
-                    applyHomeButtonBinding(slot, channel.type)
+                when (which) {
+                    0 -> onSelected(null)
+                    1 -> onSelected(WINDOW_UP)
+                    2 -> onSelected(WINDOW_DOWN)
+                    else -> channels.getOrNull(which - 3)?.let { onSelected(it.type) }
                 }
             }
             .setNegativeButton("取消", null)
             .show()
     }
 
-    private fun applyHomeButtonBinding(slot: Int, channelType: Int?) {
-        if (channelType == null) {
+    private fun functionItemLabel(name: String, value: Int, current: Int?): String {
+        return if (current == value) name + "（当前）" else name
+    }
+
+    private fun applyHomeButtonBinding(slot: Int, value: Int?) {
+        if (value == null) {
             homeButtonBindings.remove(slot)
             tokenStore.saveHomeButtonBinding(slot, -1)
             bindRelayButtons()
@@ -1031,16 +1156,34 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        val duplicates = homeButtonBindings.filterValues { it == channelType }.keys.toList()
+        if (value == WINDOW_UP || value == WINDOW_DOWN) {
+            homeButtonBindings[slot] = value
+            tokenStore.saveHomeButtonBinding(slot, value)
+            bindRelayButtons()
+            showToastOnUiThread("已绑定：" + windowTitle(value))
+            return
+        }
+
+        val duplicates = homeButtonBindings.filterValues { it == value }.keys.toList()
         for (duplicate in duplicates) {
             homeButtonBindings.remove(duplicate)
             tokenStore.saveHomeButtonBinding(duplicate, -1)
         }
-        homeButtonBindings[slot] = channelType
-        tokenStore.saveHomeButtonBinding(slot, channelType)
+        homeButtonBindings[slot] = value
+        tokenStore.saveHomeButtonBinding(slot, value)
         bindRelayButtons()
-        val title = resolveChannelTitle(channelAt(channelType), channelType)
-        showToastOnUiThread("已绑定：" + title)
+        showToastOnUiThread("已绑定：" + resolveChannelTitle(channelAt(value), value))
+    }
+
+    private fun applyCenterBinding(value: Int?) {
+        centerBinding = value
+        tokenStore.saveHomeButtonBinding(CENTER_BINDING_SLOT, value ?: -1)
+        applyCenterActionState()
+        when {
+            value == null -> showToastOnUiThread("已恢复启动/熄火")
+            value == WINDOW_UP || value == WINDOW_DOWN -> showToastOnUiThread("已绑定：" + windowTitle(value))
+            else -> showToastOnUiThread("已绑定：" + resolveChannelTitle(channelAt(value), value))
+        }
     }
 
     private fun channelAt(index: Int): RelayChannel? {
@@ -1061,6 +1204,9 @@ class MainActivity : AppCompatActivity() {
         fun pick(slot: Int, action: String, fallbackIndex: Int): RelayChannel? {
             val boundType = homeButtonBindings[slot]
             if (boundType != null) {
+                if (boundType >= WINDOW_UP) {
+                    return null
+                }
                 val bound = channelAt(channels, boundType)
                 if (bound != null && !occupied.contains(bound.type)) {
                     occupied.add(bound.type)
@@ -1086,6 +1232,27 @@ class MainActivity : AppCompatActivity() {
             ignitionChannel,
             airconChannel
         )
+    }
+
+    private fun loadWindowTimings(deviceId: String) {
+        try {
+            val response = api.getConfScn(ConfScnQuery(deviceId, VendorConfig.SHOP_ID)).execute()
+            val body = response.body()
+            val scnConf = body?.data?.scnConf ?: return
+            val root = JsonParser.parseString(scnConf)
+                .takeIf { it.isJsonObject }?.asJsonObject ?: return
+            val open = root.getAsJsonObject("open")
+            val close = root.getAsJsonObject("close")
+            val openValue = open?.get("val1")?.takeIf { !it.isJsonNull }?.asFloat
+            val closeValue = close?.get("val1")?.takeIf { !it.isJsonNull }?.asFloat
+            if (openValue != null) {
+                windowUpSeconds = max(0.5f, openValue)
+            }
+            if (closeValue != null) {
+                windowDownSeconds = max(0.5f, closeValue)
+            }
+        } catch (ignored: Exception) {
+        }
     }
 
     private fun resolvePowerChannel(): RelayChannel? = resolveChannelByAction("power", 4)
@@ -1364,7 +1531,11 @@ class MainActivity : AppCompatActivity() {
 
         if (channel.mode == RelayMode.MOMENTARY && runtime?.isMomentaryNewFirmware() == false) {
             button.setOnClickListener(null)
-            val longPressRunnable = Runnable { showFunctionPicker(labelIndex) }
+            val longPressRunnable = Runnable {
+                showFunctionChooser(homeButtonBindings[labelIndex]) { value ->
+                    applyHomeButtonBinding(labelIndex, value)
+                }
+            }
             button.setOnTouchListener { _, event ->
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
@@ -2149,8 +2320,12 @@ class MainActivity : AppCompatActivity() {
         private const val STATE_PENDING_WIDGET_ACTION = "pending_widget_action"
         private const val REQUEST_CHANNEL_SETTINGS = 1001
         private const val HOME_BUTTON_LONG_PRESS_MS = 650L
+        private const val CENTER_BINDING_SLOT = 100
+        private const val WINDOW_UP = 1001
+        private const val WINDOW_DOWN = 1002
+        private const val SPECIAL_CHANNEL_TYPE_BASE = 2000
 
-        private val HOME_BINDING_SLOTS = intArrayOf(0, 1, 2, 3, 6)
+        private val HOME_BINDING_SLOTS = intArrayOf(0, 1, 2, 3)
 
         private val DEFAULT_CHANNEL_TITLES = arrayOf(
             "开锁", "关锁", "升窗", "尾箱", "通电", "点火", "空调"

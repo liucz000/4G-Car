@@ -76,6 +76,15 @@ class RelayController(
     }
 
     @Throws(Exception::class)
+    fun pulseChannel(channel: RelayChannel, seconds: Float) {
+        val data = baseControl(channel)
+        data.addProperty("op", if (channel.mode == RelayMode.MOMENTARY) 3 else 2)
+        data.addProperty("ud", 1)
+        data.addProperty("offtime", seconds)
+        publish(data)
+    }
+
+    @Throws(Exception::class)
     fun setKeyPowerCut(enabled: Boolean) {
         val data = JsonObject()
         data.addProperty("op", 16)

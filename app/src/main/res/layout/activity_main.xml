@@ -288,62 +288,6 @@
 
         </androidx.constraintlayout.widget.ConstraintLayout>
 
-        <TextView
-             android:layout_height="wrap_content"
-             android:layout_width="wrap_content"
-             android:textColor="@color/screen_on_surface"
-             android:layout_marginTop="20dp"
-             android:id="@+id/tvLegacyTitle"
-             android:text="其他控制"
-             android:textStyle="bold" />
-
-        <LinearLayout
-             android:layout_height="wrap_content"
-             android:layout_width="match_parent"
-             android:orientation="vertical"
-             android:layout_marginTop="10dp"
-             android:id="@+id/legacyControlsSection">
-
-            <LinearLayout
-                 android:layout_height="wrap_content"
-                 android:layout_width="match_parent"
-                 android:orientation="horizontal"
-                 android:id="@+id/legacyRow1">
-
-                <com.google.android.material.button.MaterialButton
-                     android:layout_height="58dp"
-                     android:layout_width="match_parent"
-                     android:textSize="16sp"
-                     android:textAllCaps="false"
-                     android:textColor="@color/control_text_primary"
-                     android:id="@+id/btnRelay7"
-                     android:text="@string/channel_7"
-                     app:backgroundTint="@color/control_surface"
-                     app:cornerRadius="20dp"
-                     app:rippleColor="@color/control_stroke"
-                     app:strokeColor="@color/control_stroke"
-                     app:strokeWidth="2dp" />
-
-            </LinearLayout>
-
-            <LinearLayout
-                 android:layout_height="0dp"
-                 android:layout_width="match_parent"
-                 android:visibility="gone"
-                 android:id="@+id/legacyRow2">
-
-            </LinearLayout>
-
-            <LinearLayout
-                 android:layout_height="0dp"
-                 android:layout_width="match_parent"
-                 android:visibility="gone"
-                 android:id="@+id/legacyRow3">
-
-            </LinearLayout>
-
-        </LinearLayout>
-
         <LinearLayout
              android:layout_height="0dp"
              android:layout_width="0dp"
