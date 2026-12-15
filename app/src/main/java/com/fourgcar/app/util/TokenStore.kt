@@ -127,6 +127,19 @@ class TokenStore(context: Context) {
         return preferences.getBoolean(KEY_VEHICLE_POWER_STATE, false)
     }
 
+    fun saveHomeButtonBinding(slot: Int, channelType: Int) {
+        val key = KEY_HOME_BUTTON_BINDING_PREFIX + slot
+        if (channelType < 0) {
+            preferences.edit().remove(key).apply()
+            return
+        }
+        preferences.edit().putInt(key, channelType).apply()
+    }
+
+    fun loadHomeButtonBinding(slot: Int): Int {
+        return preferences.getInt(KEY_HOME_BUTTON_BINDING_PREFIX + slot, -1)
+    }
+
     fun clearLoginSession() {
         preferences.edit()
             .remove(KEY_TOKEN)
@@ -149,5 +162,6 @@ class TokenStore(context: Context) {
         private const val KEY_CENTER_ACTION_ACTIVE = "center_action_active"
         private const val KEY_PRIMARY_LOCK_SELECTION = "primary_lock_selection"
         private const val KEY_VEHICLE_POWER_STATE = "vehicle_power_state"
+        private const val KEY_HOME_BUTTON_BINDING_PREFIX = "home_button_binding_"
     }
 }

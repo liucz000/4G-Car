@@ -99,6 +99,7 @@ class MainActivity : AppCompatActivity() {
     private var serverConfigChannelStates: IntArray = IntArray(0)
     private var pendingWidgetAction: String? = null
     private var pendingConfigSync = false
+    private val homeButtonBindings = HashMap<Int, Int>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -126,6 +127,8 @@ class MainActivity : AppCompatActivity() {
 
         tokenStore = TokenStore(applicationContext)
         api = ApiClient.create(tokenStore)
+        loadHomeButtonBindings()
+        setupHomeButtonLongPress()
         primaryLockSelection = sanitizePrimaryLockSelection(tokenStore.loadPrimaryLockSelection())
         pendingWidgetAction = savedInstanceState
             ?.getString(STATE_PENDING_WIDGET_ACTION)
@@ -963,6 +966,83 @@ class MainActivity : AppCompatActivity() {
         updateVehicleStatusViews(channels.power)
     }
 
+    private fun loadHomeButtonBindings() {
+        homeButtonBindings.clear()
+        for (slot in HOME_BINDING_SLOTS) {
+            val channelType = tokenStore.loadHomeButtonBinding(slot)
+            if (channelType >= 0) {
+                homeButtonBindings[slot] = channelType
+            }
+        }
+    }
+
+    private fun setupHomeButtonLongPress() {
+        for (slot in HOME_BINDING_SLOTS) {
+            val button = relayButtons.getOrNull(slot) ?: continue
+            button.setOnLongClickListener {
+                showFunctionPicker(slot)
+                true
+            }
+        }
+    }
+
+    private fun showFunctionPicker(slot: Int) {
+        val channels = runtime?.channels
+        if (channels.isNullOrEmpty()) {
+            showToastOnUiThread("请先加载设备")
+            return
+        }
+
+        val items = ArrayList<String>()
+        items.add("恢复默认")
+        for (channel in channels) {
+            val title = resolveChannelTitle(channel, channel.type)
+            val label = StringBuilder()
+            label.append(channel.type + 1).append("路 · ").append(title)
+            if (channel.mode == RelayMode.HIDDEN) {
+                label.append("（隐藏）")
+            }
+            if (homeButtonBindings[slot] == channel.type) {
+                label.append("（当前）")
+            }
+            items.add(label.toString())
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("选择功能")
+            .setItems(items.toTypedArray()) { _, which ->
+                if (which == 0) {
+                    applyHomeButtonBinding(slot, null)
+                } else {
+                    val channel = channels.getOrNull(which - 1) ?: return@setItems
+                    applyHomeButtonBinding(slot, channel.type)
+                }
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    private fun applyHomeButtonBinding(slot: Int, channelType: Int?) {
+        if (channelType == null) {
+            homeButtonBindings.remove(slot)
+            tokenStore.saveHomeButtonBinding(slot, -1)
+            bindRelayButtons()
+            showToastOnUiThread("已恢复默认功能")
+            return
+        }
+
+        val duplicates = homeButtonBindings.filterValues { it == channelType }.keys.toList()
+        for (duplicate in duplicates) {
+            homeButtonBindings.remove(duplicate)
+            tokenStore.saveHomeButtonBinding(duplicate, -1)
+        }
+        homeButtonBindings[slot] = channelType
+        tokenStore.saveHomeButtonBinding(slot, channelType)
+        bindRelayButtons()
+        val title = resolveChannelTitle(channelAt(channelType), channelType)
+        showToastOnUiThread("已绑定：" + title)
+    }
+
     private fun channelAt(index: Int): RelayChannel? {
         return runtime?.let { channelAt(it.channels, index) }
     }
@@ -975,14 +1055,28 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun resolveControlChannels(): ResolvedControlChannels {
+        val channels = runtime?.channels
         val occupied = HashSet<Int>()
-        val unlockChannel = resolveChannelByAction(occupied, "unlock", 0)
-        val lockChannel = resolveChannelByAction(occupied, "lock", 1)
-        val windowChannel = resolveChannelByAction(occupied, "window", 2)
-        val trunkChannel = resolveChannelByAction(occupied, "trunk", 3)
-        val powerChannel = resolveChannelByAction(occupied, "power", 4)
-        val ignitionChannel = resolveChannelByAction(occupied, "ignition", 5)
-        val airconChannel = resolveChannelByAction(occupied, "aircon", 6)
+
+        fun pick(slot: Int, action: String, fallbackIndex: Int): RelayChannel? {
+            val boundType = homeButtonBindings[slot]
+            if (boundType != null) {
+                val bound = channelAt(channels, boundType)
+                if (bound != null && !occupied.contains(bound.type)) {
+                    occupied.add(bound.type)
+                    return bound
+                }
+            }
+            return resolveChannelByAction(channels, occupied, action, fallbackIndex)
+        }
+
+        val unlockChannel = pick(0, "unlock", 0)
+        val lockChannel = pick(1, "lock", 1)
+        val windowChannel = pick(2, "window", 2)
+        val trunkChannel = pick(3, "trunk", 3)
+        val powerChannel = pick(4, "power", 4)
+        val ignitionChannel = pick(5, "ignition", 5)
+        val airconChannel = pick(6, "aircon", 6)
         return ResolvedControlChannels(
             unlockChannel,
             lockChannel,
@@ -1270,9 +1364,11 @@ class MainActivity : AppCompatActivity() {
 
         if (channel.mode == RelayMode.MOMENTARY && runtime?.isMomentaryNewFirmware() == false) {
             button.setOnClickListener(null)
+            val longPressRunnable = Runnable { showFunctionPicker(labelIndex) }
             button.setOnTouchListener { _, event ->
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
+                        mainHandler.postDelayed(longPressRunnable, HOME_BUTTON_LONG_PRESS_MS)
                         applyPrimaryLockSelection(labelIndex)
                         runChannelTask(
                             channel,
@@ -1286,6 +1382,7 @@ class MainActivity : AppCompatActivity() {
                         true
                     }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        mainHandler.removeCallbacks(longPressRunnable)
                         runChannelTask(
                             channel,
                             labelIndex,
@@ -2051,6 +2148,9 @@ class MainActivity : AppCompatActivity() {
         private const val AIRCON_DISPLAY_STATE_UNKNOWN = -1
         private const val STATE_PENDING_WIDGET_ACTION = "pending_widget_action"
         private const val REQUEST_CHANNEL_SETTINGS = 1001
+        private const val HOME_BUTTON_LONG_PRESS_MS = 650L
+
+        private val HOME_BINDING_SLOTS = intArrayOf(0, 1, 2, 3, 6)
 
         private val DEFAULT_CHANNEL_TITLES = arrayOf(
             "开锁", "关锁", "升窗", "尾箱", "通电", "点火", "空调"
