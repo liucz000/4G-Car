@@ -21,7 +21,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.Button
-import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.ListView
@@ -99,6 +98,7 @@ class MainActivity : AppCompatActivity() {
     private var currentDeviceStatus: Int? = null
     private var serverConfigChannelStates: IntArray = IntArray(0)
     private var pendingWidgetAction: String? = null
+    private var pendingConfigSync = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -196,7 +196,7 @@ class MainActivity : AppCompatActivity() {
                 return true
             }
             R.id.menu_channel_settings -> {
-                showChannelSettingsDialog()
+                openChannelSettings()
                 return true
             }
             R.id.menu_reset_device -> {
@@ -662,6 +662,17 @@ class MainActivity : AppCompatActivity() {
 
         manager.subscribe(activeRuntime.subscribeTopics)
         activeController.initAfterSubscribe()
+
+        if (pendingConfigSync) {
+            pendingConfigSync = false
+            activeController.applyDeviceConfig(
+                activeRuntime.powerFailureMemory,
+                activeRuntime.rememberMomentaryState
+            )
+            Thread.sleep(300L)
+            activeController.applyChannelOffTime(activeRuntime.channels)
+            appendLog("已下发按钮设置")
+        }
 
         runOnUiThread {
             updateVoltageText()
@@ -1752,269 +1763,26 @@ class MainActivity : AppCompatActivity() {
         return conf.toString()
     }
 
-    private fun showChannelSettingsDialog() {
-        val activeRuntime = runtime
-        if (activeRuntime == null) {
-            showToastOnUiThread("请先加载设备")
-            return
+    private fun openChannelSettings() {
+        val deviceId = currentDeviceId.trim().ifEmpty {
+            tokenStore.loadSavedDeviceId().trim()
         }
-        val channels = activeRuntime.channels
-        if (channels.isEmpty()) {
-            showToastOnUiThread("未读取到按钮配置")
-            return
-        }
-
-        val container = LayoutInflater.from(this)
-            .inflate(R.layout.dialog_channel_settings, null, false)
-        val listView = container.findViewById<ListView>(R.id.lvChannelSettings)
-        val memoryCheck = container.findViewById<CheckBox>(R.id.cbPowerFailureMemory)
-        val catCheck = container.findViewById<CheckBox>(R.id.cbRememberMomentary)
-        val cancelButton = container.findViewById<Button>(R.id.btnChannelSettingsCancel)
-        val saveButton = container.findViewById<Button>(R.id.btnChannelSettingsSave)
-
-        memoryCheck.isChecked = activeRuntime.powerFailureMemory
-        catCheck.isChecked = activeRuntime.rememberMomentaryState
-
-        val labels = ArrayList<String>()
-        val adapter = ArrayAdapter(this, R.layout.item_dialog_option, labels)
-        listView.adapter = adapter
-
-        fun refreshLabels() {
-            labels.clear()
-            for (channel in channels) {
-                labels.add(formatChannelSettingLabel(channel))
-            }
-            adapter.notifyDataSetChanged()
-        }
-        refreshLabels()
-
-        val dialog = AlertDialog.Builder(this).setView(container).create()
-        listView.setOnItemClickListener { _, _, position, _ ->
-            val channel = channels.getOrNull(position) ?: return@setOnItemClickListener
-            showChannelEditDialog(channel) { refreshLabels() }
-        }
-        cancelButton.setOnClickListener { dialog.dismiss() }
-        saveButton.setOnClickListener {
-            dialog.dismiss()
-            saveChannelSettings(memoryCheck.isChecked, catCheck.isChecked)
-        }
-
-        dialog.show()
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-    }
-
-    private fun formatChannelSettingLabel(channel: RelayChannel): String {
-        return (channel.type + 1).toString() + ". " + channel.name +
-            "（" + channel.mode.label + "，" + formatChannelStateText(channel.sta) + "）"
-    }
-
-    private fun showChannelEditDialog(channel: RelayChannel, onSaved: () -> Unit) {
-        val container = LayoutInflater.from(this)
-            .inflate(R.layout.dialog_channel_edit, null, false)
-        val title = container.findViewById<TextView>(R.id.tvChannelEditTitle)
-        val nameInput = container.findViewById<EditText>(R.id.etChannelName)
-        val modeView = container.findViewById<TextView>(R.id.tvChannelMode)
-        val offTimeInput = container.findViewById<EditText>(R.id.etChannelOffTime)
-        val delayInput = container.findViewById<EditText>(R.id.etChannelDelay)
-        val intervalInput = container.findViewById<EditText>(R.id.etChannelInterval)
-        val ddcsInput = container.findViewById<EditText>(R.id.etChannelDdcs)
-        val interlockDelayInput = container.findViewById<EditText>(R.id.etInterlockDelay)
-        val saveButton = container.findViewById<Button>(R.id.btnChannelEditSave)
-
-        val modes = arrayOf(
-            RelayMode.SELF_LOCK,
-            RelayMode.MOMENTARY,
-            RelayMode.INTERLOCK,
-            RelayMode.SMART_MOMENTARY,
-            RelayMode.HIDDEN
-        )
-        var selectedMode = channel.mode
-
-        title.text = "通道" + (channel.type + 1) + " 设置"
-        nameInput.setText(channel.name)
-        offTimeInput.setText(formatConfigNumber(channel.offTime))
-        delayInput.setText(formatConfigNumber(channel.delay))
-        intervalInput.setText(formatConfigNumber(channel.interval))
-        ddcsInput.setText(channel.ddcs?.toString() ?: "")
-        interlockDelayInput.setText(formatConfigNumber(runtime?.interlockDelay))
-
-        fun refreshModeViews() {
-            modeView.text = "模式：" + selectedMode.label
-            val needOffTime =
-                selectedMode == RelayMode.SELF_LOCK || selectedMode == RelayMode.MOMENTARY
-            val needSmart = selectedMode == RelayMode.SMART_MOMENTARY
-            offTimeInput.visibility = if (needOffTime) View.VISIBLE else View.GONE
-            delayInput.visibility = if (needSmart) View.VISIBLE else View.GONE
-            intervalInput.visibility = if (needSmart) View.VISIBLE else View.GONE
-            ddcsInput.visibility = if (needSmart) View.VISIBLE else View.GONE
-            interlockDelayInput.visibility =
-                if (selectedMode == RelayMode.INTERLOCK) View.VISIBLE else View.GONE
-        }
-        refreshModeViews()
-
-        val dialog = AlertDialog.Builder(this).setView(container).create()
-
-        modeView.setOnClickListener {
-            val modeLabels = Array(modes.size) { modes[it].label }
-            AlertDialog.Builder(this)
-                .setTitle("选择模式")
-                .setSingleChoiceItems(modeLabels, modes.indexOf(selectedMode)) { modeDialog, which ->
-                    selectedMode = modes[which]
-                    refreshModeViews()
-                    modeDialog.dismiss()
-                }
-                .show()
-        }
-
-        saveButton.setOnClickListener {
-            val name = nameInput.text.toString().trim()
-            if (name.isEmpty()) {
-                nameInput.error = "名称不能为空"
-                return@setOnClickListener
-            }
-            channel.name = name
-            channel.mode = selectedMode
-            channel.offTime = parseOptionalFloat(offTimeInput.text.toString())
-            channel.delay = parseOptionalFloat(delayInput.text.toString())
-            channel.interval = parseOptionalFloat(intervalInput.text.toString())
-            channel.ddcs = parseOptionalInt(ddcsInput.text.toString())
-            runtime?.interlockDelay = parseOptionalFloat(interlockDelayInput.text.toString())
-            dialog.dismiss()
-            onSaved()
-        }
-
-        dialog.show()
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-    }
-
-    private fun saveChannelSettings(powerFailureMemory: Boolean, rememberMomentaryState: Boolean) {
-        val activeRuntime = runtime ?: return
-        val deviceId = currentDeviceId.trim()
         if (deviceId.isEmpty()) {
-            showToastOnUiThread("请先加载设备")
+            showToastOnUiThread("请先绑定设备")
             return
         }
-        val productId = currentProductId.trim()
-        if (productId.isEmpty()) {
-            showToastOnUiThread("缺少产品信息，无法保存")
-            return
-        }
-
-        activeRuntime.powerFailureMemory = powerFailureMemory
-        activeRuntime.rememberMomentaryState = rememberMomentaryState
-        val conf = buildChannelConfigPayload(activeRuntime)
-
-        runTask("保存按钮设置") {
-            val call = api.saveDevConf(
-                SaveDeviceConfigRequest(productId, 1, VendorConfig.SHOP_ID, deviceId, conf)
-            )
-            val response = call.execute()
-            val body = response.body()
-            if (!response.isSuccessful || body == null || body.code != "200") {
-                throw IllegalStateException(body?.msg ?: "保存按钮设置失败")
-            }
-            appendLog("按钮设置已保存")
-
-            val activeController = controller
-            if (activeController == null) {
-                appendLog("MQTT 未连接，配置指令未下发")
-            } else {
-                activeController.applyDeviceConfig(powerFailureMemory, rememberMomentaryState)
-                Thread.sleep(300L)
-                activeController.applyChannelOffTime(activeRuntime.channels)
-            }
-            loadDevice()
-        }
+        startActivityForResult(
+            RelaySettingsActivity.createIntent(this, deviceId),
+            REQUEST_CHANNEL_SETTINGS
+        )
     }
 
-    private fun buildChannelConfigPayload(activeRuntime: RelayRuntime): String {
-        val conf = JsonObject()
-        if (currentDeviceName.isNotEmpty()) {
-            conf.addProperty("name", currentDeviceName)
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_CHANNEL_SETTINGS && resultCode == RESULT_OK) {
+            pendingConfigSync = true
+            runTask("重新加载设备配置") { loadDevice() }
         }
-        val memory = JsonArray()
-        if (activeRuntime.powerFailureMemory) {
-            memory.add("断电记忆")
-        }
-        conf.add("jy", memory)
-        conf.addProperty("cat", if (activeRuntime.rememberMomentaryState) 1 else 0)
-        activeRuntime.interlockDelay?.let { conf.addProperty("delaygj", it) }
-
-        val lu = JsonArray()
-        for (channel in activeRuntime.channels) {
-            val item = JsonObject()
-            item.addProperty("sta", channel.sta)
-            item.addProperty("name", channel.name)
-            item.addProperty("keyMode", channel.mode.label)
-            when (channel.mode) {
-                RelayMode.SMART_MOMENTARY -> {
-                    channel.delay?.let { item.addProperty("delay", it) }
-                    channel.interval?.let { item.addProperty("interval", it) }
-                    channel.ddcs?.let { item.addProperty("ddcs", it) }
-                }
-                RelayMode.INTERLOCK -> {
-                    activeRuntime.interlockDelay?.let { item.addProperty("delaygj", it) }
-                }
-                RelayMode.SELF_LOCK, RelayMode.MOMENTARY -> {
-                    channel.offTime?.let { item.addProperty("offtime", it) }
-                }
-                RelayMode.HIDDEN -> {
-                }
-            }
-            lu.add(item)
-        }
-        conf.add("lu", lu)
-        return conf.toString()
-    }
-
-    private fun confirmResetDevice() {
-        if (controller == null) {
-            showToastOnUiThread("请先连接 MQTT")
-            return
-        }
-        AlertDialog.Builder(this)
-            .setTitle("设备复位")
-            .setMessage("确定要复位该设备吗？")
-            .setNegativeButton("取消", null)
-            .setPositiveButton("确定") { _, _ ->
-                ioExecutor.execute {
-                    try {
-                        requireController().resetDevice()
-                        appendLog("已下发设备复位指令")
-                        showToastOnUiThread("复位指令已下发")
-                    } catch (e: Exception) {
-                        val message = formatErrorMessage(e)
-                        appendLog("错误：$message")
-                        showToastOnUiThread(message)
-                    }
-                }
-            }
-            .show()
-    }
-
-    private fun formatConfigNumber(value: Float?): String {
-        if (value == null) {
-            return ""
-        }
-        return if (value % 1f == 0f) value.toInt().toString() else value.toString()
-    }
-
-    private fun parseOptionalFloat(raw: String): Float? {
-        val text = raw.trim()
-        if (text.isEmpty()) {
-            return null
-        }
-        val value = text.toFloatOrNull() ?: return null
-        return if (value < 0f) null else value
-    }
-
-    private fun parseOptionalInt(raw: String): Int? {
-        val text = raw.trim()
-        if (text.isEmpty()) {
-            return null
-        }
-        val value = text.toIntOrNull() ?: return null
-        return if (value < 0) null else value
     }
 
     private fun populateDeviceStatusIfMissing(devId: String?, device: DeviceInfo?) {
@@ -2257,6 +2025,7 @@ class MainActivity : AppCompatActivity() {
         private const val PRIMARY_LOCK_SELECTION_LOCK = 1
         private const val AIRCON_DISPLAY_STATE_UNKNOWN = -1
         private const val STATE_PENDING_WIDGET_ACTION = "pending_widget_action"
+        private const val REQUEST_CHANNEL_SETTINGS = 1001
 
         private val DEFAULT_CHANNEL_TITLES = arrayOf(
             "开锁", "关锁", "升窗", "尾箱", "通电", "点火", "空调"

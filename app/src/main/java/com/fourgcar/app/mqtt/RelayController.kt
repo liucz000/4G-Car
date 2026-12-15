@@ -76,6 +76,14 @@ class RelayController(
     }
 
     @Throws(Exception::class)
+    fun setKeyPowerCut(enabled: Boolean) {
+        val data = JsonObject()
+        data.addProperty("op", 16)
+        data.addProperty("inf", if (enabled) 4 else 5)
+        publishManagement(data)
+    }
+
+    @Throws(Exception::class)
     fun onChannelTap(channel: RelayChannel) {
         when (channel.mode) {
             RelayMode.SELF_LOCK -> toggleSelfLock(channel)

@@ -9,5 +9,6 @@ class DeviceInfo {
     var prodId: String? = null
     var conf: String? = null
     var version: String? = null
+    var userId: String? = null
     var topic: List<DeviceTopic>? = null
 }
