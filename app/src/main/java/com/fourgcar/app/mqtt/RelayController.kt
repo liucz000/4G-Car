@@ -38,10 +38,33 @@ class RelayController(
     }
 
     @Throws(Exception::class)
-    fun resetSwitchStatus() {
+    fun resetDevice() {
         val data = JsonObject()
-        data.addProperty("op", 10)
-        data.addProperty("ctr", 3)
+        data.addProperty("op", 14)
+        publishManagement(data)
+    }
+
+    @Throws(Exception::class)
+    fun applyDeviceConfig(powerFailureMemory: Boolean, rememberMomentaryState: Boolean) {
+        val data = JsonObject()
+        data.addProperty("op", 7)
+        data.addProperty("jy", if (powerFailureMemory) 1 else 0)
+        data.addProperty("cat", if (rememberMomentaryState) "1" else "0")
+        publishManagement(data)
+    }
+
+    @Throws(Exception::class)
+    fun applyChannelOffTime(channels: List<RelayChannel>) {
+        val off0 = channels.getOrNull(0)?.offTime ?: 0f
+        val off1 = channels.getOrNull(1)?.offTime ?: 0f
+        if (off0 <= 0f && off1 <= 0f) {
+            return
+        }
+
+        val data = JsonObject()
+        data.addProperty("op", 24)
+        data.addProperty("off0", if (off0 > 0f) off0 else 0f)
+        data.addProperty("off1", if (off1 > 0f) off1 else 0f)
         publishManagement(data)
     }
 
@@ -61,6 +84,8 @@ class RelayController(
             }
             RelayMode.INTERLOCK -> triggerInterlock(channel)
             RelayMode.SMART_MOMENTARY -> smartMomentary(channel)
+            RelayMode.HIDDEN -> {
+            }
         }
     }
 
@@ -95,6 +120,8 @@ class RelayController(
                 } else {
                     setSelfLockState(channel, false)
                 }
+            }
+            RelayMode.HIDDEN -> {
             }
         }
     }

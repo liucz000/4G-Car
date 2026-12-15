@@ -19,9 +19,12 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.MotionEvent
 import android.view.View
+import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageView
+import android.widget.ListView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
@@ -91,6 +94,7 @@ class MainActivity : AppCompatActivity() {
     private var centerActionRunning = false
     private var primaryLockSelection = PRIMARY_LOCK_SELECTION_NONE
     private var currentDeviceId = ""
+    private var currentDeviceName = ""
     private var currentProductId = ""
     private var currentDeviceStatus: Int? = null
     private var serverConfigChannelStates: IntArray = IntArray(0)
@@ -187,6 +191,18 @@ class MainActivity : AppCompatActivity() {
                 requestRefreshData()
                 return true
             }
+            R.id.menu_switch_device -> {
+                requestDeviceSelection()
+                return true
+            }
+            R.id.menu_channel_settings -> {
+                showChannelSettingsDialog()
+                return true
+            }
+            R.id.menu_reset_device -> {
+                confirmResetDevice()
+                return true
+            }
             R.id.menu_logout -> {
                 logoutAccount()
                 return true
@@ -208,8 +224,8 @@ class MainActivity : AppCompatActivity() {
         if (item == null) {
             return
         }
-        item.isVisible = channel != null
-        item.isEnabled = controller != null && channel != null
+        item.isVisible = channel != null && channel.mode != RelayMode.HIDDEN
+        item.isEnabled = controller != null && channel != null && channel.mode != RelayMode.HIDDEN
         if (channel != null) {
             item.title = resolveToolbarRelayMenuTitle(labelIndex)
         }
@@ -432,10 +448,13 @@ class MainActivity : AppCompatActivity() {
                 runTask(tag) {
                     doLogin(phone, password)
                     if (fetchDeviceAfterLogin) {
-                        fetchDeviceIdAfterLogin()
-                        runOnUiThread { dialog.dismiss() }
-                        appendLog("已获取设备码，开始自动加载设备")
-                        loadDevice()
+                        val devices = queryDeviceListFromApi()
+                        appendLog("设备列表查询成功，共 " + devices.size + " 台")
+                        runOnUiThread {
+                            dialog.dismiss()
+                            devicePromptShowing = false
+                            showDeviceSelectionDialog(devices)
+                        }
                     } else {
                         runOnUiThread { dialog.dismiss() }
                     }
@@ -482,15 +501,77 @@ class MainActivity : AppCompatActivity() {
         appendLog("登录成功")
     }
 
-    private fun fetchDeviceIdAfterLogin() {
-        val firstDevice = queryFirstDeviceFromList()
-        val deviceId = firstDevice.devId?.trim().orEmpty()
-        if (deviceId.isEmpty()) {
-            throw IllegalStateException("设备列表接口未返回 devId")
+    private fun requestDeviceSelection() {
+        val token = tokenStore.loadToken()
+        if (token?.access_token.isNullOrEmpty()) {
+            showLoginDialog(true)
+            return
         }
 
-        tokenStore.saveDeviceId(deviceId)
-        appendLog("已通过账号获取设备码：" + describeDevice(firstDevice))
+        runTask("获取设备列表") {
+            val devices = queryDeviceListFromApi()
+            appendLog("设备列表查询成功，共 " + devices.size + " 台")
+            runOnUiThread { showDeviceSelectionDialog(devices) }
+        }
+    }
+
+    private fun showDeviceSelectionDialog(devices: List<DeviceInfo>) {
+        if (isFinishing || isDestroyed) {
+            return
+        }
+        if (devices.isEmpty()) {
+            showToastOnUiThread("账号下没有可用设备")
+            return
+        }
+
+        val container = LayoutInflater.from(this)
+            .inflate(R.layout.dialog_device_list, null, false)
+        val hint = container.findViewById<TextView>(R.id.tvDeviceListHint)
+        val listView = container.findViewById<ListView>(R.id.lvDeviceList)
+        val cancelButton = container.findViewById<Button>(R.id.btnDeviceListCancel)
+
+        hint.text = "共 " + devices.size + " 台设备，请选择一台绑定"
+        val labels = ArrayList<String>()
+        for (device in devices) {
+            labels.add(describeDeviceForSelection(device))
+        }
+        listView.adapter = ArrayAdapter(this, R.layout.item_dialog_option, labels)
+
+        val dialog = AlertDialog.Builder(this)
+            .setView(container)
+            .create()
+        dialog.setCancelable(false)
+        dialog.setCanceledOnTouchOutside(false)
+
+        listView.setOnItemClickListener { _, _, position, _ ->
+            val device = devices.getOrNull(position) ?: return@setOnItemClickListener
+            val deviceId = device.devId?.trim().orEmpty()
+            if (deviceId.isEmpty()) {
+                showToastOnUiThread("该设备缺少 devId")
+                return@setOnItemClickListener
+            }
+            dialog.dismiss()
+            tokenStore.saveDeviceId(deviceId)
+            appendLog("已绑定设备：" + describeDevice(device))
+            runTask("加载设备") { loadDevice() }
+        }
+
+        cancelButton.setOnClickListener {
+            dialog.dismiss()
+            if (tokenStore.loadSavedDeviceId().trim().isEmpty()) {
+                showToastOnUiThread("未绑定设备，可通过菜单“切换设备”重新选择")
+            }
+        }
+
+        dialog.setOnDismissListener { devicePromptShowing = false }
+        dialog.show()
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+    }
+
+    private fun describeDeviceForSelection(device: DeviceInfo): String {
+        val name = device.devName?.trim()?.takeIf { it.isNotEmpty() } ?: "未命名设备"
+        val deviceId = device.devId?.trim()?.takeIf { it.isNotEmpty() } ?: "-"
+        return name + "（" + deviceId + "，" + deviceStatusText(device) + "）"
     }
 
     private fun logoutAccount() {
@@ -1154,7 +1235,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun bindButton(button: Button, channel: RelayChannel?, labelIndex: Int) {
-        if (channel == null) {
+        if (channel == null || channel.mode == RelayMode.HIDDEN) {
+            button.visibility = if (channel == null) View.VISIBLE else View.GONE
             button.text = buildButtonLabel(null, labelIndex)
             button.isEnabled = false
             styleRelayButton(button, null, false, labelIndex)
@@ -1163,6 +1245,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
+        button.visibility = View.VISIBLE
         button.text = buildButtonLabel(channel, labelIndex)
         button.isEnabled = controller != null
         styleRelayButton(button, channel, controller != null, labelIndex)
@@ -1478,19 +1561,6 @@ class MainActivity : AppCompatActivity() {
         throw IllegalStateException("请先通过账号密码获取设备码")
     }
 
-    private fun queryFirstDeviceFromList(): DeviceInfo {
-        val devices = queryDeviceListFromApi()
-        appendLog("设备列表查询成功，共 " + devices.size + " 台")
-        val previewCount = minOf(devices.size, 5)
-        for (i in 0 until previewCount) {
-            appendLog("设备[" + (i + 1) + "] " + describeDevice(devices[i]))
-        }
-        if (devices.size > previewCount) {
-            appendLog("仅展示前 " + previewCount + " 台设备，可手动填写其他 devId")
-        }
-        return devices.first()
-    }
-
     private fun queryDeviceConfigFromApi(devId: String): DeviceInfo {
         val call = api.getDevsConf(DeviceQuery(VendorConfig.SHOP_ID, devId))
         val response = call.execute()
@@ -1516,6 +1586,7 @@ class MainActivity : AppCompatActivity() {
     private fun bindActiveDeviceMetadata(device: DeviceInfo?, fallbackDevId: String) {
         currentDeviceId = device?.devId?.trim()?.takeIf { it.isNotEmpty() }
             ?: fallbackDevId.trim()
+        currentDeviceName = device?.devName?.trim().orEmpty()
         currentProductId = device?.prodId?.trim() ?: ""
         currentDeviceStatus = device?.status
     }
@@ -1681,6 +1752,271 @@ class MainActivity : AppCompatActivity() {
         return conf.toString()
     }
 
+    private fun showChannelSettingsDialog() {
+        val activeRuntime = runtime
+        if (activeRuntime == null) {
+            showToastOnUiThread("请先加载设备")
+            return
+        }
+        val channels = activeRuntime.channels
+        if (channels.isEmpty()) {
+            showToastOnUiThread("未读取到按钮配置")
+            return
+        }
+
+        val container = LayoutInflater.from(this)
+            .inflate(R.layout.dialog_channel_settings, null, false)
+        val listView = container.findViewById<ListView>(R.id.lvChannelSettings)
+        val memoryCheck = container.findViewById<CheckBox>(R.id.cbPowerFailureMemory)
+        val catCheck = container.findViewById<CheckBox>(R.id.cbRememberMomentary)
+        val cancelButton = container.findViewById<Button>(R.id.btnChannelSettingsCancel)
+        val saveButton = container.findViewById<Button>(R.id.btnChannelSettingsSave)
+
+        memoryCheck.isChecked = activeRuntime.powerFailureMemory
+        catCheck.isChecked = activeRuntime.rememberMomentaryState
+
+        val labels = ArrayList<String>()
+        val adapter = ArrayAdapter(this, R.layout.item_dialog_option, labels)
+        listView.adapter = adapter
+
+        fun refreshLabels() {
+            labels.clear()
+            for (channel in channels) {
+                labels.add(formatChannelSettingLabel(channel))
+            }
+            adapter.notifyDataSetChanged()
+        }
+        refreshLabels()
+
+        val dialog = AlertDialog.Builder(this).setView(container).create()
+        listView.setOnItemClickListener { _, _, position, _ ->
+            val channel = channels.getOrNull(position) ?: return@setOnItemClickListener
+            showChannelEditDialog(channel) { refreshLabels() }
+        }
+        cancelButton.setOnClickListener { dialog.dismiss() }
+        saveButton.setOnClickListener {
+            dialog.dismiss()
+            saveChannelSettings(memoryCheck.isChecked, catCheck.isChecked)
+        }
+
+        dialog.show()
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+    }
+
+    private fun formatChannelSettingLabel(channel: RelayChannel): String {
+        return (channel.type + 1).toString() + ". " + channel.name +
+            "（" + channel.mode.label + "，" + formatChannelStateText(channel.sta) + "）"
+    }
+
+    private fun showChannelEditDialog(channel: RelayChannel, onSaved: () -> Unit) {
+        val container = LayoutInflater.from(this)
+            .inflate(R.layout.dialog_channel_edit, null, false)
+        val title = container.findViewById<TextView>(R.id.tvChannelEditTitle)
+        val nameInput = container.findViewById<EditText>(R.id.etChannelName)
+        val modeView = container.findViewById<TextView>(R.id.tvChannelMode)
+        val offTimeInput = container.findViewById<EditText>(R.id.etChannelOffTime)
+        val delayInput = container.findViewById<EditText>(R.id.etChannelDelay)
+        val intervalInput = container.findViewById<EditText>(R.id.etChannelInterval)
+        val ddcsInput = container.findViewById<EditText>(R.id.etChannelDdcs)
+        val interlockDelayInput = container.findViewById<EditText>(R.id.etInterlockDelay)
+        val saveButton = container.findViewById<Button>(R.id.btnChannelEditSave)
+
+        val modes = arrayOf(
+            RelayMode.SELF_LOCK,
+            RelayMode.MOMENTARY,
+            RelayMode.INTERLOCK,
+            RelayMode.SMART_MOMENTARY,
+            RelayMode.HIDDEN
+        )
+        var selectedMode = channel.mode
+
+        title.text = "通道" + (channel.type + 1) + " 设置"
+        nameInput.setText(channel.name)
+        offTimeInput.setText(formatConfigNumber(channel.offTime))
+        delayInput.setText(formatConfigNumber(channel.delay))
+        intervalInput.setText(formatConfigNumber(channel.interval))
+        ddcsInput.setText(channel.ddcs?.toString() ?: "")
+        interlockDelayInput.setText(formatConfigNumber(runtime?.interlockDelay))
+
+        fun refreshModeViews() {
+            modeView.text = "模式：" + selectedMode.label
+            val needOffTime =
+                selectedMode == RelayMode.SELF_LOCK || selectedMode == RelayMode.MOMENTARY
+            val needSmart = selectedMode == RelayMode.SMART_MOMENTARY
+            offTimeInput.visibility = if (needOffTime) View.VISIBLE else View.GONE
+            delayInput.visibility = if (needSmart) View.VISIBLE else View.GONE
+            intervalInput.visibility = if (needSmart) View.VISIBLE else View.GONE
+            ddcsInput.visibility = if (needSmart) View.VISIBLE else View.GONE
+            interlockDelayInput.visibility =
+                if (selectedMode == RelayMode.INTERLOCK) View.VISIBLE else View.GONE
+        }
+        refreshModeViews()
+
+        val dialog = AlertDialog.Builder(this).setView(container).create()
+
+        modeView.setOnClickListener {
+            val modeLabels = Array(modes.size) { modes[it].label }
+            AlertDialog.Builder(this)
+                .setTitle("选择模式")
+                .setSingleChoiceItems(modeLabels, modes.indexOf(selectedMode)) { modeDialog, which ->
+                    selectedMode = modes[which]
+                    refreshModeViews()
+                    modeDialog.dismiss()
+                }
+                .show()
+        }
+
+        saveButton.setOnClickListener {
+            val name = nameInput.text.toString().trim()
+            if (name.isEmpty()) {
+                nameInput.error = "名称不能为空"
+                return@setOnClickListener
+            }
+            channel.name = name
+            channel.mode = selectedMode
+            channel.offTime = parseOptionalFloat(offTimeInput.text.toString())
+            channel.delay = parseOptionalFloat(delayInput.text.toString())
+            channel.interval = parseOptionalFloat(intervalInput.text.toString())
+            channel.ddcs = parseOptionalInt(ddcsInput.text.toString())
+            runtime?.interlockDelay = parseOptionalFloat(interlockDelayInput.text.toString())
+            dialog.dismiss()
+            onSaved()
+        }
+
+        dialog.show()
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+    }
+
+    private fun saveChannelSettings(powerFailureMemory: Boolean, rememberMomentaryState: Boolean) {
+        val activeRuntime = runtime ?: return
+        val deviceId = currentDeviceId.trim()
+        if (deviceId.isEmpty()) {
+            showToastOnUiThread("请先加载设备")
+            return
+        }
+        val productId = currentProductId.trim()
+        if (productId.isEmpty()) {
+            showToastOnUiThread("缺少产品信息，无法保存")
+            return
+        }
+
+        activeRuntime.powerFailureMemory = powerFailureMemory
+        activeRuntime.rememberMomentaryState = rememberMomentaryState
+        val conf = buildChannelConfigPayload(activeRuntime)
+
+        runTask("保存按钮设置") {
+            val call = api.saveDevConf(
+                SaveDeviceConfigRequest(productId, 1, VendorConfig.SHOP_ID, deviceId, conf)
+            )
+            val response = call.execute()
+            val body = response.body()
+            if (!response.isSuccessful || body == null || body.code != "200") {
+                throw IllegalStateException(body?.msg ?: "保存按钮设置失败")
+            }
+            appendLog("按钮设置已保存")
+
+            val activeController = controller
+            if (activeController == null) {
+                appendLog("MQTT 未连接，配置指令未下发")
+            } else {
+                activeController.applyDeviceConfig(powerFailureMemory, rememberMomentaryState)
+                Thread.sleep(300L)
+                activeController.applyChannelOffTime(activeRuntime.channels)
+            }
+            loadDevice()
+        }
+    }
+
+    private fun buildChannelConfigPayload(activeRuntime: RelayRuntime): String {
+        val conf = JsonObject()
+        if (currentDeviceName.isNotEmpty()) {
+            conf.addProperty("name", currentDeviceName)
+        }
+        val memory = JsonArray()
+        if (activeRuntime.powerFailureMemory) {
+            memory.add("断电记忆")
+        }
+        conf.add("jy", memory)
+        conf.addProperty("cat", if (activeRuntime.rememberMomentaryState) 1 else 0)
+        activeRuntime.interlockDelay?.let { conf.addProperty("delaygj", it) }
+
+        val lu = JsonArray()
+        for (channel in activeRuntime.channels) {
+            val item = JsonObject()
+            item.addProperty("sta", channel.sta)
+            item.addProperty("name", channel.name)
+            item.addProperty("keyMode", channel.mode.label)
+            when (channel.mode) {
+                RelayMode.SMART_MOMENTARY -> {
+                    channel.delay?.let { item.addProperty("delay", it) }
+                    channel.interval?.let { item.addProperty("interval", it) }
+                    channel.ddcs?.let { item.addProperty("ddcs", it) }
+                }
+                RelayMode.INTERLOCK -> {
+                    activeRuntime.interlockDelay?.let { item.addProperty("delaygj", it) }
+                }
+                RelayMode.SELF_LOCK, RelayMode.MOMENTARY -> {
+                    channel.offTime?.let { item.addProperty("offtime", it) }
+                }
+                RelayMode.HIDDEN -> {
+                }
+            }
+            lu.add(item)
+        }
+        conf.add("lu", lu)
+        return conf.toString()
+    }
+
+    private fun confirmResetDevice() {
+        if (controller == null) {
+            showToastOnUiThread("请先连接 MQTT")
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("设备复位")
+            .setMessage("确定要复位该设备吗？")
+            .setNegativeButton("取消", null)
+            .setPositiveButton("确定") { _, _ ->
+                ioExecutor.execute {
+                    try {
+                        requireController().resetDevice()
+                        appendLog("已下发设备复位指令")
+                        showToastOnUiThread("复位指令已下发")
+                    } catch (e: Exception) {
+                        val message = formatErrorMessage(e)
+                        appendLog("错误：$message")
+                        showToastOnUiThread(message)
+                    }
+                }
+            }
+            .show()
+    }
+
+    private fun formatConfigNumber(value: Float?): String {
+        if (value == null) {
+            return ""
+        }
+        return if (value % 1f == 0f) value.toInt().toString() else value.toString()
+    }
+
+    private fun parseOptionalFloat(raw: String): Float? {
+        val text = raw.trim()
+        if (text.isEmpty()) {
+            return null
+        }
+        val value = text.toFloatOrNull() ?: return null
+        return if (value < 0f) null else value
+    }
+
+    private fun parseOptionalInt(raw: String): Int? {
+        val text = raw.trim()
+        if (text.isEmpty()) {
+            return null
+        }
+        val value = text.toIntOrNull() ?: return null
+        return if (value < 0) null else value
+    }
+
     private fun populateDeviceStatusIfMissing(devId: String?, device: DeviceInfo?) {
         val targetDevice = device ?: return
         if (targetDevice.status != null || devId.isNullOrBlank()) {
@@ -1741,6 +2077,7 @@ class MainActivity : AppCompatActivity() {
         controller = null
         runtime = null
         currentDeviceId = ""
+        currentDeviceName = ""
         currentProductId = ""
         currentDeviceStatus = null
         serverConfigChannelStates = IntArray(0)
@@ -1848,7 +2185,12 @@ class MainActivity : AppCompatActivity() {
         }
         val savedDeviceId = tokenStore.loadSavedDeviceId().trim()
         if (savedDeviceId.isEmpty()) {
-            showLoginDialog(true)
+            devicePromptShowing = true
+            if (!tokenStore.loadToken()?.access_token.isNullOrEmpty()) {
+                requestDeviceSelection()
+            } else {
+                showLoginDialog(true)
+            }
             return
         }
         appendLog("检测到本地设备码，开始自动加载设备")

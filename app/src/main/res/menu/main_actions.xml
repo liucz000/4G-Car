@@ -18,6 +18,21 @@
         app:showAsAction="never" />
 
     <item
+        android:id="@+id/menu_switch_device"
+        android:title="切换设备"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/menu_channel_settings"
+        android:title="按钮设置"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/menu_reset_device"
+        android:title="设备复位"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/menu_logout"
         android:title="@string/action_logout"
         app:showAsAction="never" />

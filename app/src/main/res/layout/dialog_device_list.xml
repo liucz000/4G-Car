@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/dialog_card_background"
+    android:orientation="vertical"
+    android:padding="20dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:text="选择设备"
+        android:textColor="#0F172A"
+        android:textSize="20sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/tvDeviceListHint"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center"
+        android:text="请选择要绑定的设备"
+        android:textColor="#64748B"
+        android:textSize="13sp" />
+
+    <ListView
+        android:id="@+id/lvDeviceList"
+        android:layout_width="match_parent"
+        android:layout_height="220dp"
+        android:layout_marginTop="10dp"
+        android:divider="#E2E8F0"
+        android:dividerHeight="1dp" />
+
+    <Button
+        android:id="@+id/btnDeviceListCancel"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginTop="14dp"
+        android:background="@drawable/dialog_button_secondary"
+        android:text="取消"
+        android:textAllCaps="false"
+        android:textColor="#FFFFFFFF"
+        android:textStyle="bold" />
+
+</LinearLayout>

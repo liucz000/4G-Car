@@ -8,7 +8,10 @@ class RelayRuntime(
     val publishTopic: String,
     val subscribeTopics: Set<String>,
     val channels: MutableList<RelayChannel>,
-    val voltageConfig: VoltageConfig?
+    val voltageConfig: VoltageConfig?,
+    var interlockDelay: Float? = null,
+    var powerFailureMemory: Boolean = false,
+    var rememberMomentaryState: Boolean = false
 ) {
     var voltageText: String = "-"
     var rawVoltageValue: String? = null

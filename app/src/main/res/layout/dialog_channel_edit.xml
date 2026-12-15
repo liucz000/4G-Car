@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/dialog_card_background"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <TextView
+            android:id="@+id/tvChannelEditTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:text="通道设置"
+            android:textColor="#0F172A"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <EditText
+            android:id="@+id/etChannelName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/dialog_input_background"
+            android:hint="名称"
+            android:inputType="text"
+            android:textColor="#0F172A"
+            android:textColorHint="#94A3B8" />
+
+        <TextView
+            android:id="@+id/tvChannelMode"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/dialog_input_background"
+            android:clickable="true"
+            android:focusable="true"
+            android:padding="14dp"
+            android:text="模式：自锁"
+            android:textColor="#0F172A" />
+
+        <EditText
+            android:id="@+id/etChannelOffTime"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/dialog_input_background"
+            android:hint="延时关闭（秒，0 为不延时）"
+            android:inputType="numberDecimal"
+            android:textColor="#0F172A"
+            android:textColorHint="#94A3B8" />
+
+        <EditText
+            android:id="@+id/etChannelDelay"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/dialog_input_background"
+            android:hint="启动延时（秒）"
+            android:inputType="numberDecimal"
+            android:textColor="#0F172A"
+            android:textColorHint="#94A3B8" />
+
+        <EditText
+            android:id="@+id/etChannelInterval"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/dialog_input_background"
+            android:hint="动作间隔（秒）"
+            android:inputType="numberDecimal"
+            android:textColor="#0F172A"
+            android:textColorHint="#94A3B8" />
+
+        <EditText
+            android:id="@+id/etChannelDdcs"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/dialog_input_background"
+            android:hint="循环次数"
+            android:inputType="number"
+            android:textColor="#0F172A"
+            android:textColorHint="#94A3B8" />
+
+        <EditText
+            android:id="@+id/etInterlockDelay"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/dialog_input_background"
+            android:hint="互锁延时（秒）"
+            android:inputType="numberDecimal"
+            android:textColor="#0F172A"
+            android:textColorHint="#94A3B8" />
+
+        <Button
+            android:id="@+id/btnChannelEditSave"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="18dp"
+            android:background="@drawable/dialog_button_primary"
+            android:text="确定"
+            android:textAllCaps="false"
+            android:textColor="#FFFFFFFF"
+            android:textStyle="bold" />
+
+    </LinearLayout>
+
+</ScrollView>

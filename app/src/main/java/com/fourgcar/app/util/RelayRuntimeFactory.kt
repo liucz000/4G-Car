@@ -11,6 +11,8 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 
 object RelayRuntimeFactory {
+    private const val DEFAULT_CHANNEL_COUNT = 7
+
     @JvmStatic
     fun build(device: DeviceInfo, userCode: String?, defaultSid: String): RelayRuntime {
         val topics = TopicResolver.resolve(device)
@@ -36,9 +38,11 @@ object RelayRuntimeFactory {
         }
 
         val voltageConfig = buildVoltageConfig(gjConf)
+        val interlockDelay = getFloatObject(conf, "delaygj")
 
+        val channelCount = if (lu != null && lu.size() > 0) lu.size() else DEFAULT_CHANNEL_COUNT
         val channels = ArrayList<RelayChannel>()
-        for (i in 0 until 7) {
+        for (i in 0 until channelCount) {
             val item = safeObject(lu, i)
             channels.add(
                 RelayChannel(
@@ -62,8 +66,33 @@ object RelayRuntimeFactory {
             topics.publish,
             topics.subscribe,
             channels,
-            voltageConfig
+            voltageConfig,
+            interlockDelay,
+            resolveConfFlag(conf, "jy"),
+            resolveConfFlag(conf, "cat")
         )
+    }
+
+    private fun resolveConfFlag(conf: JsonObject?, name: String): Boolean {
+        val element = conf?.get(name) ?: return false
+        try {
+            if (element.isJsonArray) {
+                return element.asJsonArray.size() > 0
+            }
+            if (element.isJsonPrimitive) {
+                val primitive = element.asJsonPrimitive
+                if (primitive.isBoolean) {
+                    return primitive.asBoolean
+                }
+                if (primitive.isNumber) {
+                    return primitive.asInt == 1
+                }
+                val text = primitive.asString.trim()
+                return text == "1" || text == "断电记忆"
+            }
+        } catch (ignored: Exception) {
+        }
+        return false
     }
 
     private fun buildVoltageConfig(gjConf: JsonObject?): VoltageConfig? {
