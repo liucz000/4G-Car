@@ -103,7 +103,10 @@ class MainActivity : AppCompatActivity() {
     private var pendingWidgetAction: String? = null
     private var pendingConfigSync = false
     private val homeButtonBindings = HashMap<Int, Int>()
-    private var centerBinding: Int? = null
+    @Volatile
+    private var startSteps: List<SceneStep> = emptyList()
+    @Volatile
+    private var stopSteps: List<SceneStep> = emptyList()
     @Volatile
     private var windowUpSeconds = 3f
     @Volatile
@@ -761,51 +764,17 @@ class MainActivity : AppCompatActivity() {
         centerActionActive = tokenStore.isCenterActionActive()
         applyCenterActionState()
         btnStartStop.setOnClickListener { toggleCenterActionState() }
-        btnStartStop.setOnLongClickListener {
-            showFunctionChooser(centerBinding) { value -> applyCenterBinding(value) }
-            true
-        }
+        btnStartStop.setOnLongClickListener(null)
     }
 
     private fun toggleCenterActionState() {
         if (centerActionRunning) {
             return
         }
-        val activeController = controller ?: run {
+        if (controller == null || runtime == null) {
             showToastOnUiThread("请先连接 MQTT")
             return
         }
-        if (runtime == null) {
-            showToastOnUiThread("请先连接 MQTT")
-            return
-        }
-
-        val binding = centerBinding
-        if (binding != null) {
-            when {
-                binding == WINDOW_UP -> performWindowAction(true)
-                binding == WINDOW_DOWN -> performWindowAction(false)
-                else -> {
-                    val channel = channelAt(binding)
-                    if (channel == null) {
-                        showToastOnUiThread("未配置功能")
-                        return
-                    }
-                    val expectedState = resolveExpectedStateForTap(channel)
-                    runChannelTask(
-                        channel,
-                        channel.type,
-                        "操作" + resolveChannelTitle(channel, channel.type),
-                        expectedState,
-                        resolveResultActionText(expectedState)
-                    ) {
-                        activeController.onChannelTap(channel)
-                    }
-                }
-            }
-            return
-        }
-
         if (centerActionActive) {
             executeCenterStopSequence()
             return
@@ -814,6 +783,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun executeCenterStartSequence() {
+        val steps = startSteps
+        if (steps.isNotEmpty()) {
+            executeSceneSteps(steps, true)
+            return
+        }
+
         val unlockChannel = resolveChannelByAction("unlock", 0)
         val powerChannel = resolvePowerChannel()
         val ignitionChannel = resolveIgnitionChannel()
@@ -852,6 +827,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun executeCenterStopSequence() {
+        val steps = stopSteps
+        if (steps.isNotEmpty()) {
+            executeSceneSteps(steps, false)
+            return
+        }
+
         val powerChannel = resolvePowerChannel()
         if (powerChannel == null) {
             showToastOnUiThread("通电功能未配置")
@@ -873,6 +854,54 @@ class MainActivity : AppCompatActivity() {
                 }
             } catch (e: Exception) {
                 handleCenterActionFailure("取消通电失败", e)
+            }
+        }
+    }
+
+    private fun executeSceneSteps(steps: List<SceneStep>, start: Boolean) {
+        setCenterActionRunning(true)
+        ioExecutor.execute {
+            try {
+                for (step in steps) {
+                    if (step.delay > 0f) {
+                        sleepCenterActionStep((step.delay * 1000f).toLong())
+                    }
+                    val channel = runtime?.channels?.firstOrNull { it.type == step.type }
+                    if (channel == null || channel.mode == RelayMode.HIDDEN) {
+                        continue
+                    }
+                    val title = resolveChannelTitle(channel, step.type)
+                    when {
+                        step.off -> executeCenterSequenceStep(channel, step.type, 0, 0, "关闭" + title)
+                        step.offTime > 0f -> {
+                            registerPendingChannelAction(channel, title, null, "执行")
+                            requireController().pulseChannel(channel, step.offTime)
+                        }
+                        else -> {
+                            val expected = if (isMomentaryChannel(channel)) null else 1
+                            executeCenterSequenceStep(channel, step.type, 1, expected, "开启" + title)
+                        }
+                    }
+                }
+                runOnUiThread {
+                    if (start) {
+                        applyPrimaryLockSelection(PRIMARY_LOCK_SELECTION_UNLOCK)
+                    }
+                    centerActionActive = start
+                    if (start) {
+                        tokenStore.saveCenterActionActive(true)
+                        tokenStore.saveVehiclePowerState(true)
+                    } else {
+                        tokenStore.clearCenterActionActive()
+                        tokenStore.saveVehiclePowerState(false)
+                    }
+                    updateVehicleStatusViews(null)
+                    applyCenterActionState()
+                    showToastOnUiThread(if (start) "启动流程完成" else "熄火流程完成")
+                    setCenterActionRunning(false)
+                }
+            } catch (e: Exception) {
+                handleCenterActionFailure(if (start) "启动流程失败" else "熄火流程失败", e)
             }
         }
     }
@@ -913,21 +942,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyCenterActionState() {
-        val binding = centerBinding
-        if (binding != null) {
-            btnStartStop.setBackgroundResource(R.drawable.bg_center_action)
-            tvStartStopLabel.text = when (binding) {
-                WINDOW_UP -> "升窗"
-                WINDOW_DOWN -> "降窗"
-                else -> resolveChannelTitle(channelAt(binding), binding)
-            }
-            tvStartStopSubLabel.text = ""
-            tvStartStopLabel.setTextColor(COLOR_RELAY_TEXT_MUTED)
-            tvStartStopSubLabel.setTextColor(COLOR_RELAY_TEXT_MUTED)
-            viewStartStopDivider.visibility = View.GONE
-            return
-        }
-        viewStartStopDivider.visibility = View.VISIBLE
         if (centerActionActive) {
             btnStartStop.setBackgroundResource(R.drawable.bg_center_action_active)
             tvStartStopLabel.text = "熄火"
@@ -1089,8 +1103,6 @@ class MainActivity : AppCompatActivity() {
                 homeButtonBindings[slot] = value
             }
         }
-        val centerValue = tokenStore.loadHomeButtonBinding(CENTER_BINDING_SLOT)
-        centerBinding = if (centerValue >= 0) centerValue else null
     }
 
     private fun setupHomeButtonLongPress() {
@@ -1175,17 +1187,6 @@ class MainActivity : AppCompatActivity() {
         showToastOnUiThread("已绑定：" + resolveChannelTitle(channelAt(value), value))
     }
 
-    private fun applyCenterBinding(value: Int?) {
-        centerBinding = value
-        tokenStore.saveHomeButtonBinding(CENTER_BINDING_SLOT, value ?: -1)
-        applyCenterActionState()
-        when {
-            value == null -> showToastOnUiThread("已恢复启动/熄火")
-            value == WINDOW_UP || value == WINDOW_DOWN -> showToastOnUiThread("已绑定：" + windowTitle(value))
-            else -> showToastOnUiThread("已绑定：" + resolveChannelTitle(channelAt(value), value))
-        }
-    }
-
     private fun channelAt(index: Int): RelayChannel? {
         return runtime?.let { channelAt(it.channels, index) }
     }
@@ -1251,8 +1252,48 @@ class MainActivity : AppCompatActivity() {
             if (closeValue != null) {
                 windowDownSeconds = max(0.5f, closeValue)
             }
+            val startArray = root.get("qidongList")?.takeIf { it.isJsonArray }?.asJsonArray
+            val stopArray = root.get("stop")?.takeIf { it.isJsonArray }?.asJsonArray
+            startSteps = parseSceneSteps(startArray)
+            stopSteps = parseSceneSteps(stopArray)
         } catch (ignored: Exception) {
         }
+    }
+
+    private fun parseSceneSteps(array: JsonArray?): List<SceneStep> {
+        if (array == null) {
+            return emptyList()
+        }
+        val steps = ArrayList<SceneStep>()
+        for (element in array) {
+            if (!element.isJsonObject) {
+                continue
+            }
+            val obj = element.asJsonObject
+            val typeElement = obj.get("type") ?: continue
+            if (typeElement.isJsonNull) {
+                continue
+            }
+            val type = try {
+                typeElement.asInt
+            } catch (ignored: Exception) {
+                continue
+            }
+            val delay = try {
+                obj.get("delay")?.takeIf { !it.isJsonNull }?.asFloat ?: 0f
+            } catch (ignored: Exception) {
+                0f
+            }
+            val offTime = try {
+                obj.get("offtime")?.takeIf { !it.isJsonNull }?.asFloat ?: 0f
+            } catch (ignored: Exception) {
+                0f
+            }
+            val ud = obj.get("ud")
+            val off = ud != null && ud.isJsonArray && ud.asJsonArray.size() > 0
+            steps.add(SceneStep(type, delay, offTime, off))
+        }
+        return steps
     }
 
     private fun resolvePowerChannel(): RelayChannel? = resolveChannelByAction("power", 4)
@@ -2268,6 +2309,13 @@ class MainActivity : AppCompatActivity() {
         val aircon: RelayChannel?
     )
 
+    private class SceneStep(
+        val type: Int,
+        val delay: Float,
+        val offTime: Float,
+        val off: Boolean
+    )
+
     private class PendingChannelAction(
         val channelType: Int,
         val label: String,
@@ -2320,7 +2368,6 @@ class MainActivity : AppCompatActivity() {
         private const val STATE_PENDING_WIDGET_ACTION = "pending_widget_action"
         private const val REQUEST_CHANNEL_SETTINGS = 1001
         private const val HOME_BUTTON_LONG_PRESS_MS = 650L
-        private const val CENTER_BINDING_SLOT = 100
         private const val WINDOW_UP = 1001
         private const val WINDOW_DOWN = 1002
         private const val SPECIAL_CHANNEL_TYPE_BASE = 2000
