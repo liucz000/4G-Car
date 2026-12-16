@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import com.fourgcar.app.util.TokenStore
 
 object RelayWidgetActions {
     const val ACTION_WIDGET_PERFORM = "com.fourgcar.app.action.WIDGET_PERFORM"
@@ -54,5 +55,13 @@ object RelayWidgetActions {
             ACTION_START -> "启动"
             else -> "控制"
         }
+    }
+
+    @JvmStatic
+    fun resolveActionLabel(context: Context, action: String?): String {
+        if (action == ACTION_START) {
+            return if (TokenStore(context.applicationContext).isCenterActionActive()) "熄火" else "启动"
+        }
+        return resolveActionLabel(action)
     }
 }

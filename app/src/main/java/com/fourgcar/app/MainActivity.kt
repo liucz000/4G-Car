@@ -55,6 +55,7 @@ import com.fourgcar.app.util.VendorConfig
 import com.fourgcar.app.widget.RelayControlWidgetProvider
 import com.fourgcar.app.widget.RelayWidgetActions
 import com.fourgcar.app.widget.RelayWidgetSnapshot
+import com.fourgcar.app.widget.RelayWidgetStateStore
 import com.google.android.material.button.MaterialButton
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
@@ -871,6 +872,7 @@ class MainActivity : AppCompatActivity() {
                     }
                     updateVehicleStatusViews(null)
                     applyCenterActionState()
+                    refreshWidgetFromState()
                     showToastOnUiThread(if (start) "启动流程完成" else "熄火流程完成")
                     setCenterActionRunning(false)
                 }
@@ -1033,6 +1035,13 @@ class MainActivity : AppCompatActivity() {
                 voltage = activeRuntime.voltageText,
                 message = ""
             )
+        )
+    }
+
+    private fun refreshWidgetFromState() {
+        RelayControlWidgetProvider.updateAllWidgets(
+            applicationContext,
+            RelayWidgetStateStore.load(applicationContext)
         )
     }
 

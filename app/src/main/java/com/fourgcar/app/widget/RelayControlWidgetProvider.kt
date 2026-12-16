@@ -104,10 +104,14 @@ class RelayControlWidgetProvider : AppWidgetProvider() {
                 when (snapshot.locked) {
                     true -> "已上锁"
                     false -> "已解锁"
-                    else -> "锁状态未知"
+                    else -> "未知"
                 }
             )
             views.setTextViewText(R.id.widgetVoltageText, "电压 " + snapshot.voltage)
+            views.setTextViewText(
+                R.id.widgetStartAction,
+                RelayWidgetActions.resolveActionLabel(context, RelayWidgetActions.ACTION_START)
+            )
 
             if (snapshot.message.isBlank()) {
                 views.setViewVisibility(R.id.widgetStatusText, View.GONE)

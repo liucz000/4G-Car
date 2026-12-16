@@ -32,7 +32,7 @@ class RelayWidgetCommandService : Service() {
             return START_NOT_STICKY
         }
 
-        val actionLabel = RelayWidgetActions.resolveActionLabel(action)
+        val actionLabel = RelayWidgetActions.resolveActionLabel(applicationContext, action)
         val sendingMessage = actionLabel + getString(R.string.widget_status_sending_suffix)
         RelayControlWidgetProvider.updateAllWidgets(applicationContext, sendingMessage)
         startForeground(NOTIFICATION_ID, buildNotification(sendingMessage))

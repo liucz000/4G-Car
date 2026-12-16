@@ -4,7 +4,7 @@
     android:layout_height="match_parent"
     android:background="@drawable/bg_widget_panel"
     android:orientation="vertical"
-    android:padding="14dp">
+    android:padding="10dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -21,22 +21,23 @@
             android:maxLines="1"
             android:text="未绑定设备"
             android:textColor="@color/control_text_primary"
-            android:textSize="15sp"
+            android:textSize="13sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/widgetOnlineText"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
             android:text="● 未连接"
             android:textColor="#9AA3AD"
-            android:textSize="11sp" />
+            android:textSize="9sp" />
     </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="2dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
@@ -45,29 +46,32 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
             android:text="电压 --"
             android:textColor="#1A1A1A"
-            android:textSize="18sp"
+            android:textSize="15sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/widgetLockStatus"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
             android:background="@drawable/bg_widget_lock_pill"
-            android:paddingStart="10dp"
-            android:paddingTop="3dp"
-            android:paddingEnd="10dp"
-            android:paddingBottom="3dp"
-            android:text="锁状态未知"
+            android:paddingStart="7dp"
+            android:paddingTop="2dp"
+            android:paddingEnd="7dp"
+            android:paddingBottom="2dp"
+            android:text="未知"
             android:textColor="@color/miuix_text_secondary"
-            android:textSize="11sp" />
+            android:textSize="9sp" />
     </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="10dp"
+        android:layout_marginTop="6dp"
         android:layout_weight="1"
         android:baselineAligned="false"
         android:orientation="horizontal">
@@ -76,52 +80,49 @@
             android:id="@+id/widgetUnlockAction"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_marginEnd="5dp"
+            android:layout_marginEnd="3dp"
             android:layout_weight="1"
             android:background="@drawable/bg_widget_action"
             android:clickable="true"
             android:focusable="true"
             android:gravity="center"
-            android:minHeight="40dp"
-            android:padding="6dp"
+            android:minHeight="32dp"
             android:text="解锁"
             android:textColor="#1A1A1A"
-            android:textSize="13sp"
+            android:textSize="12sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/widgetLockAction"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_marginStart="5dp"
-            android:layout_marginEnd="5dp"
+            android:layout_marginStart="3dp"
+            android:layout_marginEnd="3dp"
             android:layout_weight="1"
             android:background="@drawable/bg_widget_action"
             android:clickable="true"
             android:focusable="true"
             android:gravity="center"
-            android:minHeight="40dp"
-            android:padding="6dp"
+            android:minHeight="32dp"
             android:text="关锁"
             android:textColor="#1A1A1A"
-            android:textSize="13sp"
+            android:textSize="12sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/widgetStartAction"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_marginStart="5dp"
+            android:layout_marginStart="3dp"
             android:layout_weight="1"
             android:background="@drawable/bg_widget_action_primary"
             android:clickable="true"
             android:focusable="true"
             android:gravity="center"
-            android:minHeight="40dp"
-            android:padding="6dp"
+            android:minHeight="32dp"
             android:text="启动"
             android:textColor="#FFFFFF"
-            android:textSize="13sp"
+            android:textSize="12sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -129,11 +130,11 @@
         android:id="@+id/widgetStatusText"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="3dp"
         android:ellipsize="end"
         android:gravity="center"
         android:maxLines="1"
         android:text="@string/widget_status_idle"
         android:textColor="#9AA3AD"
-        android:textSize="9sp" />
+        android:textSize="8sp" />
 </LinearLayout>

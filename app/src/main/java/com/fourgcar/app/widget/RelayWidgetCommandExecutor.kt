@@ -68,7 +68,7 @@ class RelayWidgetCommandExecutor(context: Context) {
         )
 
         if (RelayWidgetActions.ACTION_START == resolvedAction) {
-            return executeStart(runtime, snapshot)
+            return executeStartStop(runtime, snapshot, starting = !tokenStore.isCenterActionActive())
         }
 
         val channel = resolveActionChannel(runtime.channels, resolvedAction)
@@ -90,13 +90,17 @@ class RelayWidgetCommandExecutor(context: Context) {
     }
 
     @Throws(Exception::class)
-    private fun executeStart(
+    private fun executeStartStop(
         runtime: RelayRuntime,
-        snapshot: RelayWidgetSnapshot
+        snapshot: RelayWidgetSnapshot,
+        starting: Boolean
     ): CommandResult {
-        val steps = loadStartSteps()
+        val steps = loadSceneSteps(if (starting) "qidongList" else "stop")
         if (steps.isEmpty()) {
-            return CommandResult.failure("请先在设备设置中配置启动通道", snapshot)
+            return CommandResult.failure(
+                if (starting) "请先在设备设置中配置启动通道" else "请先在设备设置中配置熄火通道",
+                snapshot
+            )
         }
 
         val mqtt = MqttManager(
@@ -125,11 +129,20 @@ class RelayWidgetCommandExecutor(context: Context) {
                 }
             }
             Thread.sleep(ACTION_SETTLE_DELAY_MS)
-            tokenStore.saveCenterActionActive(true)
-            tokenStore.saveVehiclePowerState(true)
+            if (starting) {
+                tokenStore.savePrimaryLockSelection(0)
+                tokenStore.saveCenterActionActive(true)
+                tokenStore.saveVehiclePowerState(true)
+            } else {
+                tokenStore.clearCenterActionActive()
+                tokenStore.saveVehiclePowerState(false)
+            }
             return CommandResult.success(
-                "启动完成",
-                snapshot.copy(voltage = runtime.voltageText)
+                if (starting) "启动完成" else "熄火完成",
+                snapshot.copy(
+                    locked = if (starting) false else snapshot.locked,
+                    voltage = runtime.voltageText
+                )
             )
         } finally {
             mqtt.disconnect()
@@ -137,7 +150,7 @@ class RelayWidgetCommandExecutor(context: Context) {
     }
 
     @Throws(Exception::class)
-    private fun loadStartSteps(): List<WidgetSceneStep> {
+    private fun loadSceneSteps(key: String): List<WidgetSceneStep> {
         val devId = tokenStore.loadSavedDeviceId().trim()
         if (devId.isEmpty()) {
             return emptyList()
@@ -146,7 +159,7 @@ class RelayWidgetCommandExecutor(context: Context) {
         val scnConf = response.body()?.data?.scnConf ?: return emptyList()
         val root = JsonParser.parseString(scnConf)
             .takeIf { it.isJsonObject }?.asJsonObject ?: return emptyList()
-        return parseSceneSteps(root.get("qidongList")?.takeIf { it.isJsonArray }?.asJsonArray)
+        return parseSceneSteps(root.get(key)?.takeIf { it.isJsonArray }?.asJsonArray)
     }
 
     private fun parseSceneSteps(array: JsonArray?): List<WidgetSceneStep> {
@@ -403,6 +416,17 @@ class RelayWidgetCommandExecutor(context: Context) {
     }
 
     private fun resolveActionChannel(channels: List<RelayChannel>, action: String): RelayChannel? {
+        val slot = when (action) {
+            RelayWidgetActions.ACTION_UNLOCK -> HOME_SLOT_UNLOCK
+            RelayWidgetActions.ACTION_LOCK -> HOME_SLOT_LOCK
+            else -> -1
+        }
+        if (slot >= 0) {
+            val boundType = tokenStore.loadHomeButtonBinding(slot)
+            if (boundType >= 0) {
+                channels.firstOrNull { it.type == boundType }?.let { return it }
+            }
+        }
         val matched = findChannelByAction(channels, action)
         if (matched != null) {
             return matched
@@ -607,5 +631,7 @@ class RelayWidgetCommandExecutor(context: Context) {
         private const val LEGACY_MOMENTARY_PRESS_MS = 200L
         private const val MQTT_SETTLE_DELAY_MS = 600L
         private const val ACTION_SETTLE_DELAY_MS = 1500L
+        private const val HOME_SLOT_UNLOCK = 0
+        private const val HOME_SLOT_LOCK = 1
     }
 }
