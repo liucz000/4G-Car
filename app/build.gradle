@@ -17,9 +17,19 @@ android {
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
 
+    signingConfigs {
+        stable {
+            storeFile file('keystore/fourgcar.jks')
+            storePassword 'fourgcar123'
+            keyAlias 'fourgcar'
+            keyPassword 'fourgcar123'
+        }
+    }
+
     buildTypes {
         debug {
             debuggable false
+            signingConfig signingConfigs.stable
         }
 
         release {
@@ -27,7 +37,7 @@ android {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.stable
         }
     }
 
