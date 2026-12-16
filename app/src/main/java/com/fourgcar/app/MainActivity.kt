@@ -206,14 +206,12 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.main_actions, menu)
-        bindToolbarRelayMenuItems(menu)
         applyToolbarMenuColors(menu)
         tintToolbarOverflowIcon()
         return true
     }
 
     override fun onPrepareOptionsMenu(menu: Menu): Boolean {
-        bindToolbarRelayMenuItems(menu)
         applyToolbarMenuColors(menu)
         tintToolbarOverflowIcon()
         return super.onPrepareOptionsMenu(menu)
@@ -221,14 +219,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
-            R.id.menu_relay5 -> {
-                handleToolbarRelayMenuAction("power", 4, 4)
-                return true
-            }
-            R.id.menu_relay6 -> {
-                handleToolbarRelayMenuAction("ignition", 5, 5)
-                return true
-            }
             R.id.menu_refresh_data -> {
                 requestRefreshData()
                 return true
@@ -251,61 +241,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
         return super.onOptionsItemSelected(item)
-    }
-
-    private fun bindToolbarRelayMenuItems(menu: Menu?) {
-        if (menu == null) {
-            return
-        }
-        val channels = resolveControlChannels()
-        bindToolbarRelayMenuItem(menu.findItem(R.id.menu_relay5), channels.power, 4)
-        bindToolbarRelayMenuItem(menu.findItem(R.id.menu_relay6), channels.ignition, 5)
-    }
-
-    private fun bindToolbarRelayMenuItem(item: MenuItem?, channel: RelayChannel?, labelIndex: Int) {
-        if (item == null) {
-            return
-        }
-        item.isVisible = channel != null && channel.mode != RelayMode.HIDDEN
-        item.isEnabled = controller != null && channel != null && channel.mode != RelayMode.HIDDEN
-        if (channel != null) {
-            item.title = resolveToolbarRelayMenuTitle(labelIndex)
-        }
-    }
-
-    private fun resolveToolbarRelayMenuTitle(labelIndex: Int): String {
-        return when (labelIndex) {
-            4 -> "车辆通电"
-            5 -> "车辆点火"
-            else -> defaultChannelTitle(labelIndex)
-        }
-    }
-
-    private fun handleToolbarRelayMenuAction(action: String, fallbackIndex: Int, labelIndex: Int) {
-        val channel = resolveChannelByAction(action, fallbackIndex)
-        if (channel == null) {
-            showToastOnUiThread("功能未配置")
-            return
-        }
-        val activeController = controller
-        if (activeController == null) {
-            showToastOnUiThread("请先连接 MQTT")
-            return
-        }
-        if (channel.mode == RelayMode.MOMENTARY && runtime?.isMomentaryNewFirmware() == false) {
-            showToastOnUiThread(resolveChannelTitle(channel, labelIndex) + " 仅支持按住操作")
-            return
-        }
-        val expectedState = resolveExpectedStateForTap(channel)
-        runChannelTask(
-            channel,
-            labelIndex,
-            "菜单操作通道" + (channel.type + 1),
-            expectedState,
-            resolveResultActionText(expectedState)
-        ) {
-            activeController.onChannelTap(channel)
-        }
     }
 
     private fun requestRefreshData() {

@@ -3,16 +3,6 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <item
-        android:id="@+id/menu_relay5"
-        android:title="车辆通电"
-        app:showAsAction="never" />
-
-    <item
-        android:id="@+id/menu_relay6"
-        android:title="车辆点火"
-        app:showAsAction="never" />
-
-    <item
         android:id="@+id/menu_refresh_data"
         android:title="@string/action_refresh_data"
         app:showAsAction="never" />
