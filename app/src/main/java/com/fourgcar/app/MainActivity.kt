@@ -1593,13 +1593,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun resolveVehiclePowerStatusText(powerChannel: RelayChannel?): String {
-        // 通电状态只读取钥匙供电通道的实时开关状态，不用本地记忆值兜底
-        if (powerChannel == null || !isBinarySwitchState(powerChannel.sta)) {
-            return "关闭"
-        }
-        val active = powerChannel.sta == 1
-        tokenStore.saveVehiclePowerState(active)
-        return if (active) "开启" else "关闭"
+        // 与原 APK 首页一致：钥匙通电只看 op=21 type=2 的 ud 或 op=101/102 的 sw 第 3 位，
+        // 不再用服务器历史 lu 状态兜底，未收到回传前按未通电处理
+        val keyState = runtime?.keyPowerState ?: 0
+        tokenStore.saveVehiclePowerState(keyState == 1)
+        return if (keyState == 1) "开启" else "关闭"
     }
 
     private fun isStatelessActionButton(labelIndex: Int): Boolean {

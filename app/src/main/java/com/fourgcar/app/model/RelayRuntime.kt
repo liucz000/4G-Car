@@ -15,6 +15,7 @@ class RelayRuntime(
 ) {
     var voltageText: String = "-"
     var rawVoltageValue: String? = null
+    var keyPowerState: Int? = null
 
     fun isMomentaryNewFirmware(): Boolean {
         if (deviceVersion == null) {

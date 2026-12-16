@@ -179,6 +179,9 @@ class RelayController(
                 return false
             }
             runtime.channels[type].sta = if (data.ud == 1) 1 else 0
+            if (type == KEY_POWER_CHANNEL_TYPE) {
+                runtime.keyPowerState = if (data.ud == 1) 1 else 0
+            }
             return true
         }
 
@@ -201,13 +204,22 @@ class RelayController(
             val lu = push.lu ?: return false
             val count = minOf(lu.size, runtime.channels.size)
             for (i in 0 until count) {
+                if (i == KEY_POWER_CHANNEL_TYPE && runtime.keyPowerState != null) {
+                    continue
+                }
                 runtime.channels[i].sta = if (lu[i] == 1) 1 else 0
             }
             return true
         }
 
         if (isIoSnapshotFeedback(push)) {
-            return applyIoSnapshot(push?.data?.io)
+            val changedIo = applyIoSnapshot(push?.data?.io)
+            val changedSwitch = applySwitchInputs(push?.data?.sw)
+            return changedIo || changedSwitch
+        }
+
+        if (isSwitchInputFeedback(push)) {
+            return applySwitchInputs(push?.data?.sw)
         }
 
         return false
@@ -220,6 +232,7 @@ class RelayController(
             isInterlockFeedback(push) ||
             isChannelSnapshotFeedback(push) ||
             isIoSnapshotFeedback(push) ||
+            isSwitchInputFeedback(push) ||
             isAnyChannelOperationFeedback(push)
     }
 
@@ -239,7 +252,14 @@ class RelayController(
             return types
         }
         if (isIoSnapshotFeedback(push)) {
-            return collectIoSnapshotChannelTypes(push?.data?.io)
+            val types = HashSet(collectIoSnapshotChannelTypes(push?.data?.io))
+            if (isSwitchInputFeedback(push)) {
+                types.add(KEY_POWER_CHANNEL_TYPE)
+            }
+            return types
+        }
+        if (isSwitchInputFeedback(push)) {
+            return setOf(KEY_POWER_CHANNEL_TYPE)
         }
         return emptySet()
     }
@@ -295,6 +315,36 @@ class RelayController(
         return push?.data?.op != null &&
             push?.data?.io != null &&
             (push?.data?.op == 101 || push?.data?.op == 102)
+    }
+
+    private fun isSwitchInputFeedback(push: DevicePush?): Boolean {
+        return push?.data?.op != null &&
+            push?.data?.sw != null &&
+            (push?.data?.op == 101 || push?.data?.op == 102)
+    }
+
+    /**
+     * 与原 APK 首页一致：op=101/102 的 sw 字符串第 3 位（index 2）表示钥匙供电状态。
+     */
+    private fun applySwitchInputs(sw: String?): Boolean {
+        if (sw == null || sw.length <= KEY_POWER_CHANNEL_TYPE) {
+            return false
+        }
+        val value = sw[KEY_POWER_CHANNEL_TYPE]
+        if (value != '0' && value != '1') {
+            return false
+        }
+        val nextState = if (value == '1') 1 else 0
+        var changed = runtime.keyPowerState != nextState
+        runtime.keyPowerState = nextState
+        if (KEY_POWER_CHANNEL_TYPE in runtime.channels.indices) {
+            val channel = runtime.channels[KEY_POWER_CHANNEL_TYPE]
+            if (channel.sta != nextState) {
+                channel.sta = nextState
+                changed = true
+            }
+        }
+        return changed
     }
 
     private fun applyIoSnapshot(io: String?): Boolean {
@@ -473,5 +523,9 @@ class RelayController(
         val payload = gson.toJson(root)
         mqtt.publish(runtime.publishTopic, payload)
         logger?.log("发送 [$sid] $payload")
+    }
+
+    companion object {
+        private const val KEY_POWER_CHANNEL_TYPE = 2
     }
 }
