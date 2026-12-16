@@ -943,10 +943,10 @@ class MainActivity : AppCompatActivity() {
         bindHomeButton(relayButtons[1], 1, channels.lock)
         bindHomeButton(relayButtons[2], 2, channels.window)
         bindHomeButton(relayButtons[3], 3, channels.trunk)
-        bindButton(relayButtons[4], channels.power, 4)
-        bindButton(relayButtons[5], channels.ignition, 5)
+        bindHomeButton(relayButtons[4], 4, channels.power)
+        bindHomeButton(relayButtons[5], 5, channels.ignition)
         bindCustomButton(relayButtons[6], 6)
-        updateVehicleStatusViews(channels.power)
+        updateVehicleStatusViews(resolvePowerChannel())
         pushWidgetSnapshot(channels.unlock, channels.lock)
     }
 
@@ -985,7 +985,7 @@ class MainActivity : AppCompatActivity() {
         when {
             binding == null -> {
                 button.visibility = View.VISIBLE
-                button.text = "长按绑定通道"
+                button.text = "长按选择功能"
                 button.isEnabled = true
                 styleRelayButton(button, null, false, slot)
                 button.setOnTouchListener(null)
@@ -993,15 +993,75 @@ class MainActivity : AppCompatActivity() {
             }
             binding == WINDOW_UP -> bindWindowButton(button, slot, true)
             binding == WINDOW_DOWN -> bindWindowButton(button, slot, false)
+            binding == FLOW_START -> bindFlowButton(button, slot, true)
+            binding == FLOW_STOP -> bindFlowButton(button, slot, false)
+            binding >= FUNCTION_UNLOCK -> bindFunctionButton(button, binding)
             else -> bindButton(button, channelAt(binding), binding)
         }
     }
 
     private fun bindHomeButton(button: Button, slot: Int, fallbackChannel: RelayChannel?) {
-        when (homeButtonBindings[slot]) {
-            WINDOW_UP -> bindWindowButton(button, slot, true)
-            WINDOW_DOWN -> bindWindowButton(button, slot, false)
+        val binding = homeButtonBindings[slot]
+        when {
+            binding == WINDOW_UP -> bindWindowButton(button, slot, true)
+            binding == WINDOW_DOWN -> bindWindowButton(button, slot, false)
+            binding == FLOW_START -> bindFlowButton(button, slot, true)
+            binding == FLOW_STOP -> bindFlowButton(button, slot, false)
+            binding != null && binding >= FUNCTION_UNLOCK -> bindFunctionButton(button, binding)
             else -> bindButton(button, fallbackChannel, slot)
+        }
+    }
+
+    private fun bindFlowButton(button: Button, slot: Int, start: Boolean) {
+        button.visibility = View.VISIBLE
+        button.text = if (start) "启动" else "熄火"
+        button.isEnabled = controller != null
+        styleRelayButton(button, null, controller != null, if (slot == 6) 2 else slot)
+        button.setOnTouchListener(null)
+        button.setOnClickListener(
+            if (controller == null) {
+                null
+            } else {
+                View.OnClickListener {
+                    if (start) executeCenterStartSequence() else executeCenterStopSequence()
+                }
+            }
+        )
+    }
+
+    private fun bindFunctionButton(button: Button, binding: Int) {
+        val title = functionTitle(binding)
+        val channel = resolveFunctionChannel(binding)
+        if (channel == null || channel.mode == RelayMode.HIDDEN) {
+            button.visibility = View.VISIBLE
+            button.text = title
+            button.isEnabled = false
+            styleRelayButton(button, null, false, functionStyleIndex(binding))
+            button.setOnTouchListener(null)
+            button.setOnClickListener { showToastOnUiThread("未配置" + title + "通道") }
+            return
+        }
+        bindButton(button, channel, channel.type)
+        button.text = title
+    }
+
+    private fun functionStyleIndex(binding: Int): Int {
+        return when (binding) {
+            FUNCTION_UNLOCK -> 0
+            FUNCTION_LOCK -> 1
+            FUNCTION_TRUNK, FUNCTION_MULTI -> 3
+            else -> 6
+        }
+    }
+
+    private fun resolveFunctionChannel(binding: Int): RelayChannel? {
+        return when (binding) {
+            FUNCTION_UNLOCK -> resolveChannelByAction("unlock", 0)
+            FUNCTION_LOCK -> resolveChannelByAction("lock", 1)
+            FUNCTION_TRUNK -> resolveChannelByAction("trunk", 3)
+            FUNCTION_MULTI -> resolveChannelByAction("mult", -1)
+            FUNCTION_AIRCON -> resolveChannelByAction("aircon", 6)
+            else -> null
         }
     }
 
@@ -1079,38 +1139,64 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showFunctionChooser(current: Int?, onSelected: (Int?) -> Unit) {
+        if (runtime?.channels.isNullOrEmpty()) {
+            showToastOnUiThread("请先加载设备")
+            return
+        }
+
+        val options = listOf(
+            "开锁" to FUNCTION_UNLOCK,
+            "关锁" to FUNCTION_LOCK,
+            "后背箱" to FUNCTION_TRUNK,
+            "多功能" to FUNCTION_MULTI,
+            "启动" to FLOW_START,
+            "熄火" to FLOW_STOP,
+            "空调" to FUNCTION_AIRCON,
+            "升窗" to WINDOW_UP,
+            "降窗" to WINDOW_DOWN
+        )
+        val items = ArrayList<String>()
+        for (option in options) {
+            items.add(functionItemLabel(option.first, option.second, current))
+        }
+        items.add("其他通道…")
+        items.add("恢复默认")
+
+        AlertDialog.Builder(this)
+            .setTitle("选择功能")
+            .setItems(items.toTypedArray()) { _, which ->
+                when {
+                    which < options.size -> onSelected(options[which].second)
+                    which == options.size -> showChannelChooser(current, onSelected)
+                    else -> onSelected(null)
+                }
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    private fun showChannelChooser(current: Int?, onSelected: (Int?) -> Unit) {
         val channels = runtime?.channels
         if (channels.isNullOrEmpty()) {
             showToastOnUiThread("请先加载设备")
             return
         }
-
-        val items = ArrayList<String>()
-        items.add("恢复默认")
-        items.add(functionItemLabel("升窗", WINDOW_UP, current))
-        items.add(functionItemLabel("降窗", WINDOW_DOWN, current))
-        for (channel in channels) {
-            val title = resolveChannelTitle(channel, channel.type)
+        val items = channels.map { channel ->
             val label = StringBuilder()
-            label.append(channel.type + 1).append("路 · ").append(title)
+            label.append(channel.type + 1).append("路 · ")
+                .append(resolveChannelTitle(channel, channel.type))
             if (channel.mode == RelayMode.HIDDEN) {
                 label.append("（隐藏）")
             }
             if (current == channel.type) {
                 label.append("（当前）")
             }
-            items.add(label.toString())
+            label.toString()
         }
-
         AlertDialog.Builder(this)
-            .setTitle("选择功能")
+            .setTitle("选择通道")
             .setItems(items.toTypedArray()) { _, which ->
-                when (which) {
-                    0 -> onSelected(null)
-                    1 -> onSelected(WINDOW_UP)
-                    2 -> onSelected(WINDOW_DOWN)
-                    else -> channels.getOrNull(which - 3)?.let { onSelected(it.type) }
-                }
+                channels.getOrNull(which)?.let { onSelected(it.type) }
             }
             .setNegativeButton("取消", null)
             .show()
@@ -1118,6 +1204,21 @@ class MainActivity : AppCompatActivity() {
 
     private fun functionItemLabel(name: String, value: Int, current: Int?): String {
         return if (current == value) name + "（当前）" else name
+    }
+
+    private fun functionTitle(value: Int): String {
+        return when (value) {
+            WINDOW_UP -> "升窗"
+            WINDOW_DOWN -> "降窗"
+            FLOW_START -> "启动"
+            FLOW_STOP -> "熄火"
+            FUNCTION_UNLOCK -> "开锁"
+            FUNCTION_LOCK -> "关锁"
+            FUNCTION_TRUNK -> "后背箱"
+            FUNCTION_MULTI -> "多功能"
+            FUNCTION_AIRCON -> "空调"
+            else -> "通道" + (value + 1)
+        }
     }
 
     private fun applyHomeButtonBinding(slot: Int, value: Int?) {
@@ -1129,14 +1230,6 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        if (value == WINDOW_UP || value == WINDOW_DOWN) {
-            homeButtonBindings[slot] = value
-            tokenStore.saveHomeButtonBinding(slot, value)
-            bindRelayButtons()
-            showToastOnUiThread("已绑定：" + windowTitle(value))
-            return
-        }
-
         val duplicates = homeButtonBindings.filterValues { it == value }.keys.toList()
         for (duplicate in duplicates) {
             homeButtonBindings.remove(duplicate)
@@ -1145,7 +1238,15 @@ class MainActivity : AppCompatActivity() {
         homeButtonBindings[slot] = value
         tokenStore.saveHomeButtonBinding(slot, value)
         bindRelayButtons()
-        showToastOnUiThread("已绑定：" + resolveChannelTitle(channelAt(value), value))
+        showToastOnUiThread("已绑定：" + bindingTitle(value))
+    }
+
+    private fun bindingTitle(value: Int): String {
+        return if (value < WINDOW_UP) {
+            resolveChannelTitle(channelAt(value), value)
+        } else {
+            functionTitle(value)
+        }
     }
 
     private fun channelAt(index: Int): RelayChannel? {
@@ -1165,10 +1266,7 @@ class MainActivity : AppCompatActivity() {
 
         fun pick(slot: Int, action: String, fallbackIndex: Int): RelayChannel? {
             val boundType = homeButtonBindings[slot]
-            if (boundType != null) {
-                if (boundType >= WINDOW_UP) {
-                    return null
-                }
+            if (boundType != null && boundType < WINDOW_UP) {
                 val bound = channelAt(channels, boundType)
                 if (bound != null && !occupied.contains(bound.type)) {
                     occupied.add(bound.type)
@@ -1339,7 +1437,11 @@ class MainActivity : AppCompatActivity() {
             "trunk" -> name.contains("尾箱") ||
                 name.contains("尾门") ||
                 name.contains("后备箱") ||
+                name.contains("后背箱") ||
                 name.contains("trunk")
+            "mult" -> name.contains("多功能") ||
+                name.contains("多用途") ||
+                name.contains("mult")
             "power" -> name.contains("钥匙") ||
                 name.contains("通电") ||
                 name.contains("供电") ||
@@ -2340,8 +2442,15 @@ class MainActivity : AppCompatActivity() {
         private const val WINDOW_UP = 1001
         private const val WINDOW_DOWN = 1002
         private const val SPECIAL_CHANNEL_TYPE_BASE = 2000
+        private const val FUNCTION_UNLOCK = 3001
+        private const val FUNCTION_LOCK = 3002
+        private const val FUNCTION_TRUNK = 3003
+        private const val FUNCTION_MULTI = 3004
+        private const val FUNCTION_AIRCON = 3005
+        private const val FLOW_START = 3006
+        private const val FLOW_STOP = 3007
 
-        private val HOME_BINDING_SLOTS = intArrayOf(0, 1, 2, 3, 6)
+        private val HOME_BINDING_SLOTS = intArrayOf(0, 1, 2, 3, 4, 5, 6)
 
         private val DEFAULT_CHANNEL_TITLES = arrayOf(
             "开锁", "关锁", "升窗", "尾箱", "通电", "点火", "空调"
