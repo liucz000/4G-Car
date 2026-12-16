@@ -3,6 +3,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/bg_widget_panel"
+    android:gravity="center_vertical"
     android:orientation="vertical"
     android:padding="10dp">
 
@@ -69,9 +70,8 @@
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="0dp"
+        android:layout_height="36dp"
         android:layout_marginTop="8dp"
-        android:layout_weight="1"
         android:baselineAligned="false"
         android:orientation="horizontal">
 

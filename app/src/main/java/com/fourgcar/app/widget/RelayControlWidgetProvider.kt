@@ -49,6 +49,7 @@ class RelayControlWidgetProvider : AppWidgetProvider() {
     companion object {
         private const val COLOR_ONLINE = "#12B76A"
         private const val COLOR_OFFLINE = "#9AA3AD"
+        private const val COMPACT_MAX_HEIGHT_DP = 100
 
         @JvmStatic
         fun updateAllWidgets(context: Context, snapshot: RelayWidgetSnapshot) {
@@ -78,37 +79,56 @@ class RelayControlWidgetProvider : AppWidgetProvider() {
             updateMessage(context, statusText)
         }
 
+        private fun isCompactLayout(context: Context, appWidgetId: Int): Boolean {
+            val manager = AppWidgetManager.getInstance(context) ?: return true
+            val options = manager.getAppWidgetOptions(appWidgetId) ?: return true
+            val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+            return minHeight < COMPACT_MAX_HEIGHT_DP
+        }
+
         private fun buildRemoteViews(
             context: Context,
             appWidgetId: Int,
             snapshot: RelayWidgetSnapshot
         ): RemoteViews {
-            val views = RemoteViews(context.packageName, R.layout.widget_relay_control)
+            val compact = isCompactLayout(context, appWidgetId)
+            val views = RemoteViews(
+                context.packageName,
+                if (compact) {
+                    R.layout.widget_relay_control_compact
+                } else {
+                    R.layout.widget_relay_control
+                }
+            )
             views.setTextViewText(R.id.widgetDeviceName, snapshot.deviceName)
-
-            val online = snapshot.online
             views.setTextViewText(
-                R.id.widgetOnlineText,
-                when (online) {
-                    true -> "● 在线"
-                    false -> "● 离线"
-                    else -> "● 未连接"
-                }
-            )
-            views.setTextColor(
-                R.id.widgetOnlineText,
-                android.graphics.Color.parseColor(if (online == true) COLOR_ONLINE else COLOR_OFFLINE)
+                R.id.widgetVoltageText,
+                if (compact) snapshot.voltage else "电压 " + snapshot.voltage
             )
 
-            views.setTextViewText(
-                R.id.widgetLockStatus,
-                when (snapshot.locked) {
-                    true -> "已上锁"
-                    false -> "已解锁"
-                    else -> "未知"
-                }
-            )
-            views.setTextViewText(R.id.widgetVoltageText, "电压 " + snapshot.voltage)
+            if (!compact) {
+                val online = snapshot.online
+                views.setTextViewText(
+                    R.id.widgetOnlineText,
+                    when (online) {
+                        true -> "● 在线"
+                        false -> "● 离线"
+                        else -> "● 未连接"
+                    }
+                )
+                views.setTextColor(
+                    R.id.widgetOnlineText,
+                    android.graphics.Color.parseColor(if (online == true) COLOR_ONLINE else COLOR_OFFLINE)
+                )
+                views.setTextViewText(
+                    R.id.widgetLockStatus,
+                    when (snapshot.locked) {
+                        true -> "已上锁"
+                        false -> "已解锁"
+                        else -> "未知"
+                    }
+                )
+            }
 
             val startLabel = RelayWidgetActions.resolveActionLabel(
                 context,
@@ -130,11 +150,13 @@ class RelayControlWidgetProvider : AppWidgetProvider() {
                 if (TokenStore(context.applicationContext).isCenterActionActive()) View.VISIBLE else View.GONE
             )
 
-            if (snapshot.message.isBlank()) {
-                views.setViewVisibility(R.id.widgetStatusText, View.GONE)
-            } else {
-                views.setViewVisibility(R.id.widgetStatusText, View.VISIBLE)
-                views.setTextViewText(R.id.widgetStatusText, snapshot.message)
+            if (!compact) {
+                if (snapshot.message.isBlank()) {
+                    views.setViewVisibility(R.id.widgetStatusText, View.GONE)
+                } else {
+                    views.setViewVisibility(R.id.widgetStatusText, View.VISIBLE)
+                    views.setTextViewText(R.id.widgetStatusText, snapshot.message)
+                }
             }
 
             val unlockIntent = RelayWidgetActions.buildCommandPendingIntent(
