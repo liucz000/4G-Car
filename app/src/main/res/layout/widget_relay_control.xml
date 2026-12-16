@@ -21,7 +21,7 @@
             android:maxLines="1"
             android:text="未绑定设备"
             android:textColor="@color/control_text_primary"
-            android:textSize="13sp"
+            android:textSize="16sp"
             android:textStyle="bold" />
 
         <TextView
@@ -49,9 +49,8 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="电压 --"
-            android:textColor="#1A1A1A"
-            android:textSize="15sp"
-            android:textStyle="bold" />
+            android:textColor="#9AA3AD"
+            android:textSize="11sp" />
 
         <TextView
             android:id="@+id/widgetLockStatus"
@@ -71,59 +70,116 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="8dp"
         android:layout_weight="1"
         android:baselineAligned="false"
         android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/widgetUnlockAction"
+        <FrameLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_marginEnd="3dp"
+            android:layout_marginEnd="4dp"
             android:layout_weight="1"
-            android:background="@drawable/bg_widget_action"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:minHeight="32dp"
-            android:text="解锁"
-            android:textColor="#1A1A1A"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            android:minHeight="34dp">
 
-        <TextView
-            android:id="@+id/widgetLockAction"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginStart="3dp"
-            android:layout_marginEnd="3dp"
-            android:layout_weight="1"
-            android:background="@drawable/bg_widget_action"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:minHeight="32dp"
-            android:text="关锁"
-            android:textColor="#1A1A1A"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            <TextView
+                android:id="@+id/widgetUnlockAction"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/bg_widget_btn_gray"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:text="解锁"
+                android:textColor="#7A808A"
+                android:textSize="12sp"
+                android:textStyle="bold" />
 
-        <TextView
-            android:id="@+id/widgetStartAction"
+            <TextView
+                android:id="@+id/widgetUnlockActionActive"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/bg_widget_btn_green"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:text="解锁"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+        </FrameLayout>
+
+        <FrameLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_marginStart="3dp"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp"
             android:layout_weight="1"
-            android:background="@drawable/bg_widget_action_primary"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:minHeight="32dp"
-            android:text="启动"
-            android:textColor="#FFFFFF"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            android:minHeight="34dp">
+
+            <TextView
+                android:id="@+id/widgetLockAction"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/bg_widget_btn_gray"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:text="锁车"
+                android:textColor="#7A808A"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widgetLockActionActive"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/bg_widget_btn_blue"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:text="锁车"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="4dp"
+            android:layout_weight="1"
+            android:minHeight="34dp">
+
+            <TextView
+                android:id="@+id/widgetStartAction"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/bg_widget_btn_gray"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:text="启动"
+                android:textColor="#7A808A"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widgetStartActionActive"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/bg_widget_btn_orange"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:text="熄火"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+        </FrameLayout>
     </LinearLayout>
 
     <TextView

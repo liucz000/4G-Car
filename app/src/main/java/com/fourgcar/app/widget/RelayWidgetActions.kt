@@ -51,7 +51,7 @@ object RelayWidgetActions {
     fun resolveActionLabel(action: String?): String {
         return when (action) {
             ACTION_UNLOCK -> "解锁"
-            ACTION_LOCK -> "关锁"
+            ACTION_LOCK -> "锁车"
             ACTION_START -> "启动"
             else -> "控制"
         }

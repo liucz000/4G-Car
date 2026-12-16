@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
 import com.fourgcar.app.R
+import com.fourgcar.app.util.TokenStore
 
 class RelayControlWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -108,9 +109,25 @@ class RelayControlWidgetProvider : AppWidgetProvider() {
                 }
             )
             views.setTextViewText(R.id.widgetVoltageText, "电压 " + snapshot.voltage)
-            views.setTextViewText(
-                R.id.widgetStartAction,
-                RelayWidgetActions.resolveActionLabel(context, RelayWidgetActions.ACTION_START)
+
+            val startLabel = RelayWidgetActions.resolveActionLabel(
+                context,
+                RelayWidgetActions.ACTION_START
+            )
+            views.setTextViewText(R.id.widgetStartAction, startLabel)
+            views.setTextViewText(R.id.widgetStartActionActive, startLabel)
+
+            views.setViewVisibility(
+                R.id.widgetUnlockActionActive,
+                if (snapshot.locked == false) View.VISIBLE else View.GONE
+            )
+            views.setViewVisibility(
+                R.id.widgetLockActionActive,
+                if (snapshot.locked == true) View.VISIBLE else View.GONE
+            )
+            views.setViewVisibility(
+                R.id.widgetStartActionActive,
+                if (TokenStore(context.applicationContext).isCenterActionActive()) View.VISIBLE else View.GONE
             )
 
             if (snapshot.message.isBlank()) {
@@ -120,30 +137,29 @@ class RelayControlWidgetProvider : AppWidgetProvider() {
                 views.setTextViewText(R.id.widgetStatusText, snapshot.message)
             }
 
-            views.setOnClickPendingIntent(
-                R.id.widgetUnlockAction,
-                RelayWidgetActions.buildCommandPendingIntent(
-                    context,
-                    RelayWidgetActions.ACTION_UNLOCK,
-                    appWidgetId * 10 + 1
-                )
+            val unlockIntent = RelayWidgetActions.buildCommandPendingIntent(
+                context,
+                RelayWidgetActions.ACTION_UNLOCK,
+                appWidgetId * 10 + 1
             )
-            views.setOnClickPendingIntent(
-                R.id.widgetLockAction,
-                RelayWidgetActions.buildCommandPendingIntent(
-                    context,
-                    RelayWidgetActions.ACTION_LOCK,
-                    appWidgetId * 10 + 2
-                )
+            views.setOnClickPendingIntent(R.id.widgetUnlockAction, unlockIntent)
+            views.setOnClickPendingIntent(R.id.widgetUnlockActionActive, unlockIntent)
+
+            val lockIntent = RelayWidgetActions.buildCommandPendingIntent(
+                context,
+                RelayWidgetActions.ACTION_LOCK,
+                appWidgetId * 10 + 2
             )
-            views.setOnClickPendingIntent(
-                R.id.widgetStartAction,
-                RelayWidgetActions.buildCommandPendingIntent(
-                    context,
-                    RelayWidgetActions.ACTION_START,
-                    appWidgetId * 10 + 3
-                )
+            views.setOnClickPendingIntent(R.id.widgetLockAction, lockIntent)
+            views.setOnClickPendingIntent(R.id.widgetLockActionActive, lockIntent)
+
+            val startIntent = RelayWidgetActions.buildCommandPendingIntent(
+                context,
+                RelayWidgetActions.ACTION_START,
+                appWidgetId * 10 + 3
             )
+            views.setOnClickPendingIntent(R.id.widgetStartAction, startIntent)
+            views.setOnClickPendingIntent(R.id.widgetStartActionActive, startIntent)
             return views
         }
     }
