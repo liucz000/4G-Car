@@ -132,7 +132,8 @@ class MainActivity : AppCompatActivity() {
             findViewById<Button>(R.id.btnRelay3),
             findViewById<Button>(R.id.btnRelay4),
             findViewById<Button>(R.id.btnRelay5),
-            findViewById<Button>(R.id.btnRelay6)
+            findViewById<Button>(R.id.btnRelay6),
+            findViewById<Button>(R.id.btnRelay7)
         )
 
         tokenStore = TokenStore(applicationContext)
@@ -784,42 +785,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun executeCenterStartSequence() {
         val steps = startSteps
-        if (steps.isNotEmpty()) {
-            executeSceneSteps(steps, true)
+        if (steps.isEmpty()) {
+            showToastOnUiThread("请先在设备设置中配置启动通道")
             return
         }
-
-        val unlockChannel = resolveChannelByAction("unlock", 0)
-        val powerChannel = resolvePowerChannel()
-        val ignitionChannel = resolveIgnitionChannel()
-        if (unlockChannel == null || powerChannel == null || ignitionChannel == null) {
-            showToastOnUiThread("启动流程配置不完整")
-            return
-        }
-
-        setCenterActionRunning(true)
-        ioExecutor.execute {
-            try {
-                executeCenterSequenceStep(unlockChannel, 0, 1, null, "开锁")
-                sleepCenterActionStep(CENTER_ACTION_DELAY_UNLOCK_TO_POWER_MS)
-                executeCenterSequenceStep(powerChannel, 4, 1, 1, "通电")
-                sleepCenterActionStep(CENTER_ACTION_DELAY_POWER_TO_IGNITION_MS)
-                val ignitionExpectedState = if (isMomentaryChannel(ignitionChannel)) null else 1
-                executeCenterSequenceStep(ignitionChannel, 5, 1, ignitionExpectedState, "点火")
-                runOnUiThread {
-                    applyPrimaryLockSelection(PRIMARY_LOCK_SELECTION_UNLOCK)
-                    centerActionActive = true
-                    tokenStore.saveCenterActionActive(true)
-                    tokenStore.saveVehiclePowerState(true)
-                    updateVehicleStatusViews(null)
-                    applyCenterActionState()
-                    showToastOnUiThread("启动流程完成")
-                    setCenterActionRunning(false)
-                }
-            } catch (e: Exception) {
-                handleCenterActionFailure("启动流程失败", e)
-            }
-        }
+        executeSceneSteps(steps, true)
     }
 
     private fun isMomentaryChannel(channel: RelayChannel?): Boolean {
@@ -828,34 +798,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun executeCenterStopSequence() {
         val steps = stopSteps
-        if (steps.isNotEmpty()) {
-            executeSceneSteps(steps, false)
+        if (steps.isEmpty()) {
+            showToastOnUiThread("请先在设备设置中配置熄火通道")
             return
         }
-
-        val powerChannel = resolvePowerChannel()
-        if (powerChannel == null) {
-            showToastOnUiThread("通电功能未配置")
-            return
-        }
-
-        setCenterActionRunning(true)
-        ioExecutor.execute {
-            try {
-                executeCenterSequenceStep(powerChannel, 4, 0, 0, "取消通电")
-                runOnUiThread {
-                    centerActionActive = false
-                    tokenStore.clearCenterActionActive()
-                    tokenStore.saveVehiclePowerState(false)
-                    updateVehicleStatusViews(null)
-                    applyCenterActionState()
-                    showToastOnUiThread("已取消通电")
-                    setCenterActionRunning(false)
-                }
-            } catch (e: Exception) {
-                handleCenterActionFailure("取消通电失败", e)
-            }
-        }
+        executeSceneSteps(steps, false)
     }
 
     private fun executeSceneSteps(steps: List<SceneStep>, start: Boolean) {
@@ -1034,7 +981,25 @@ class MainActivity : AppCompatActivity() {
         bindHomeButton(relayButtons[3], 3, channels.trunk)
         bindButton(relayButtons[4], channels.power, 4)
         bindButton(relayButtons[5], channels.ignition, 5)
+        bindCustomButton(relayButtons[6], 6)
         updateVehicleStatusViews(channels.power)
+    }
+
+    private fun bindCustomButton(button: Button, slot: Int) {
+        val binding = homeButtonBindings[slot]
+        when {
+            binding == null -> {
+                button.visibility = View.VISIBLE
+                button.text = "长按绑定通道"
+                button.isEnabled = true
+                styleRelayButton(button, null, false, slot)
+                button.setOnTouchListener(null)
+                button.setOnClickListener { showToastOnUiThread("请长按选择功能") }
+            }
+            binding == WINDOW_UP -> bindWindowButton(button, slot, true)
+            binding == WINDOW_DOWN -> bindWindowButton(button, slot, false)
+            else -> bindButton(button, channelAt(binding), binding)
+        }
     }
 
     private fun bindHomeButton(button: Button, slot: Int, fallbackChannel: RelayChannel?) {
@@ -1060,7 +1025,8 @@ class MainActivity : AppCompatActivity() {
         button.visibility = View.VISIBLE
         button.text = title
         button.isEnabled = controller != null
-        styleRelayButton(button, synthetic, controller != null, slot)
+        val styleIndex = if (slot == 6) 2 else slot
+        styleRelayButton(button, synthetic, controller != null, styleIndex)
         button.setOnTouchListener(null)
         button.setOnClickListener(
             if (controller == null) null else View.OnClickListener { performWindowAction(up) }
@@ -2359,8 +2325,6 @@ class MainActivity : AppCompatActivity() {
 
         private const val CHANNEL_ACTION_TIMEOUT_MS = 6000L
         private const val REFRESH_RESULT_TIMEOUT_MS = 6000L
-        private const val CENTER_ACTION_DELAY_UNLOCK_TO_POWER_MS = 2000L
-        private const val CENTER_ACTION_DELAY_POWER_TO_IGNITION_MS = 3000L
         private const val PRIMARY_LOCK_SELECTION_NONE = -1
         private const val PRIMARY_LOCK_SELECTION_UNLOCK = 0
         private const val PRIMARY_LOCK_SELECTION_LOCK = 1
@@ -2372,7 +2336,7 @@ class MainActivity : AppCompatActivity() {
         private const val WINDOW_DOWN = 1002
         private const val SPECIAL_CHANNEL_TYPE_BASE = 2000
 
-        private val HOME_BINDING_SLOTS = intArrayOf(0, 1, 2, 3)
+        private val HOME_BINDING_SLOTS = intArrayOf(0, 1, 2, 3, 6)
 
         private val DEFAULT_CHANNEL_TITLES = arrayOf(
             "开锁", "关锁", "升窗", "尾箱", "通电", "点火", "空调"
