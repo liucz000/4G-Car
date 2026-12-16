@@ -114,6 +114,10 @@ class MainActivity : AppCompatActivity() {
     private var windowUpSeconds = 3f
     @Volatile
     private var windowDownSeconds = 3f
+    @Volatile
+    private var functionNames: Map<String, String> = emptyMap()
+    @Volatile
+    private var hiddenFunctionKeys: Set<String> = emptySet()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -165,17 +169,50 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        syncFromSharedState()
+        mainHandler.removeCallbacks(widgetStateSyncRunnable)
+        for (delay in WIDGET_STATE_SYNC_DELAYS_MS) {
+            mainHandler.postDelayed(widgetStateSyncRunnable, delay)
+        }
         mainHandler.removeCallbacks(voltageRefreshRunnable)
         mainHandler.postDelayed(voltageRefreshRunnable, VOLTAGE_REFRESH_INTERVAL_MS)
     }
 
     override fun onPause() {
         super.onPause()
+        mainHandler.removeCallbacks(widgetStateSyncRunnable)
         mainHandler.removeCallbacks(voltageRefreshRunnable)
+    }
+
+    private val widgetStateSyncRunnable = Runnable { syncFromSharedState() }
+
+    private fun syncFromSharedState(requestRefresh: Boolean = true) {
+        val selection = sanitizePrimaryLockSelection(tokenStore.loadPrimaryLockSelection())
+        val active = tokenStore.isCenterActionActive()
+        val changed = selection != primaryLockSelection || active != centerActionActive
+        primaryLockSelection = selection
+        centerActionActive = active
+        if (changed) {
+            applyCenterActionState()
+            updateVehicleStatusViews(resolvePowerChannel())
+            if (runtime != null) {
+                bindRelayButtons()
+            }
+        }
+        if (runtime != null && requestRefresh) {
+            ioExecutor.execute {
+                try {
+                    controller?.requestSwitchSnapshot()
+                    controller?.requestVoltageNow()
+                } catch (ignored: Exception) {
+                }
+            }
+        }
     }
 
     private val voltageRefreshRunnable = object : Runnable {
         override fun run() {
+            syncFromSharedState(requestRefresh = false)
             ioExecutor.execute {
                 try {
                     controller?.requestVoltageNow()
@@ -1014,7 +1051,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun bindFlowButton(button: Button, slot: Int, start: Boolean) {
         button.visibility = View.VISIBLE
-        button.text = if (start) "启动" else "熄火"
+        button.text = functionTitle(if (start) FLOW_START else FLOW_STOP)
         button.isEnabled = true
         styleRelayButton(button, null, controller != null, if (slot == 6) 2 else slot)
         button.setOnTouchListener(null)
@@ -1093,7 +1130,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun windowTitle(value: Int): String {
-        return if (value == WINDOW_UP) "升窗" else "降窗"
+        return functionTitle(value)
     }
 
     private fun performWindowAction(up: Boolean) {
@@ -1149,19 +1186,20 @@ class MainActivity : AppCompatActivity() {
         }
 
         val options = listOf(
-            "开锁" to FUNCTION_UNLOCK,
-            "关锁" to FUNCTION_LOCK,
-            "后背箱" to FUNCTION_TRUNK,
-            "多功能" to FUNCTION_MULTI,
-            "启动" to FLOW_START,
-            "熄火" to FLOW_STOP,
-            "空调" to FUNCTION_AIRCON,
-            "升窗" to WINDOW_UP,
-            "降窗" to WINDOW_DOWN
+            FUNCTION_UNLOCK,
+            FUNCTION_LOCK,
+            FUNCTION_TRUNK,
+            FUNCTION_MULTI,
+            FLOW_START,
+            FLOW_STOP,
+            FUNCTION_AIRCON,
+            WINDOW_UP,
+            WINDOW_DOWN
         )
+        val visibleOptions = options.filter { !isFunctionHidden(it) }
         val items = ArrayList<String>()
-        for (option in options) {
-            items.add(functionItemLabel(option.first, option.second, current))
+        for (value in visibleOptions) {
+            items.add(functionItemLabel(functionTitle(value), value, current))
         }
         items.add("其他通道…")
         items.add("恢复默认")
@@ -1170,8 +1208,8 @@ class MainActivity : AppCompatActivity() {
             .setTitle("选择功能")
             .setItems(items.toTypedArray()) { _, which ->
                 when {
-                    which < options.size -> onSelected(options[which].second)
-                    which == options.size -> showChannelChooser(current, onSelected)
+                    which < visibleOptions.size -> onSelected(visibleOptions[which])
+                    which == visibleOptions.size -> showChannelChooser(current, onSelected)
                     else -> onSelected(null)
                 }
             }
@@ -1212,17 +1250,41 @@ class MainActivity : AppCompatActivity() {
 
     private fun functionTitle(value: Int): String {
         return when (value) {
-            WINDOW_UP -> "升窗"
-            WINDOW_DOWN -> "降窗"
-            FLOW_START -> "启动"
-            FLOW_STOP -> "熄火"
-            FUNCTION_UNLOCK -> "开锁"
-            FUNCTION_LOCK -> "关锁"
-            FUNCTION_TRUNK -> "后背箱"
-            FUNCTION_MULTI -> "多功能"
-            FUNCTION_AIRCON -> "空调"
+            WINDOW_UP -> functionName("open2", "升窗")
+            WINDOW_DOWN -> functionName("close2", "降窗")
+            FLOW_START -> functionName("qidong", "启动")
+            FLOW_STOP -> functionName("xihuo", "熄火")
+            FUNCTION_UNLOCK -> functionName("open", "开锁")
+            FUNCTION_LOCK -> functionName("close", "关锁")
+            FUNCTION_TRUNK -> functionName("back", "后背箱")
+            FUNCTION_MULTI -> functionName("duo", "多功能")
+            FUNCTION_AIRCON -> functionName("kong", "空调")
             else -> "通道" + (value + 1)
         }
+    }
+
+    private fun functionName(key: String, fallback: String): String {
+        return functionNames[key]?.takeIf { it.isNotBlank() } ?: fallback
+    }
+
+    private fun functionKey(value: Int): String? {
+        return when (value) {
+            FUNCTION_UNLOCK -> "open"
+            FUNCTION_LOCK -> "close"
+            FUNCTION_TRUNK -> "back"
+            FUNCTION_MULTI -> "duo"
+            FLOW_START -> "qidong"
+            FLOW_STOP -> "xihuo"
+            FUNCTION_AIRCON -> "kong"
+            WINDOW_UP -> "open2"
+            WINDOW_DOWN -> "close2"
+            else -> null
+        }
+    }
+
+    private fun isFunctionHidden(value: Int): Boolean {
+        val key = functionKey(value) ?: return false
+        return hiddenFunctionKeys.contains(key)
     }
 
     private fun applyHomeButtonBinding(slot: Int, value: Int?) {
@@ -1319,6 +1381,29 @@ class MainActivity : AppCompatActivity() {
             val stopArray = root.get("stop")?.takeIf { it.isJsonArray }?.asJsonArray
             startSteps = parseSceneSteps(startArray)
             stopSteps = parseSceneSteps(stopArray)
+
+            val btns = root.getAsJsonObject("btns")
+            if (btns != null) {
+                val names = HashMap<String, String>()
+                val hidden = HashSet<String>()
+                for (key in FUNCTION_NAME_KEYS) {
+                    val entry = btns.getAsJsonObject(key) ?: continue
+                    val name = entry.get("name")?.takeIf { !it.isJsonNull }?.asString?.trim().orEmpty()
+                    if (name.isNotEmpty()) {
+                        names[key] = name
+                    }
+                    val show = try {
+                        entry.get("show")?.takeIf { !it.isJsonNull }?.asInt ?: 1
+                    } catch (ignored: Exception) {
+                        1
+                    }
+                    if (show == 0) {
+                        hidden.add(key)
+                    }
+                }
+                functionNames = names
+                hiddenFunctionKeys = hidden
+            }
         } catch (ignored: Exception) {
         }
     }
@@ -2453,6 +2538,11 @@ class MainActivity : AppCompatActivity() {
         private const val FUNCTION_AIRCON = 3005
         private const val FLOW_START = 3006
         private const val FLOW_STOP = 3007
+        private val WIDGET_STATE_SYNC_DELAYS_MS = longArrayOf(2500L, 6000L, 12000L, 20000L)
+
+        private val FUNCTION_NAME_KEYS = arrayOf(
+            "qidong", "xihuo", "open", "close", "back", "duo", "kong", "open2", "close2"
+        )
 
         private val HOME_BINDING_SLOTS = intArrayOf(0, 1, 2, 3, 4, 5, 6)
 
