@@ -1021,12 +1021,10 @@ class MainActivity : AppCompatActivity() {
         styleRelayButton(button, null, controller != null, if (slot == 6) 2 else slot)
         button.setOnTouchListener(null)
         button.setOnClickListener {
-            if (controller == null) {
-                showToastOnUiThread("请先连接 MQTT")
-            } else if (start) {
-                executeCenterStartSequence()
+            if (runtime == null) {
+                showToastOnUiThread("请先加载设备")
             } else {
-                executeCenterStopSequence()
+                executeCenterScene(start)
             }
         }
     }
