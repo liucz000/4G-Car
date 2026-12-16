@@ -1027,8 +1027,8 @@ class MainActivity : AppCompatActivity() {
         RelayControlWidgetProvider.updateAllWidgets(
             applicationContext,
             RelayWidgetSnapshot(
-                deviceName = device?.devName?.trim().orEmpty().ifBlank { "未绑定设备" },
-                online = device?.status == 1,
+                deviceName = currentDeviceName.trim().ifBlank { "未绑定设备" },
+                online = currentDeviceStatus == 1,
                 locked = locked,
                 voltage = activeRuntime.voltageText,
                 message = ""
