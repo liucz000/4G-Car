@@ -12,6 +12,7 @@ import com.fourgcar.app.model.DeviceQuery
 import com.fourgcar.app.model.LoginPayload
 import com.fourgcar.app.model.SaveDeviceConfigRequest
 import com.fourgcar.app.model.SaveScnConfRequest
+import com.fourgcar.app.model.SceneHandleRequest
 import retrofit2.Call
 import retrofit2.http.Body
 import retrofit2.http.Field
@@ -44,6 +45,9 @@ interface RelayApiService {
 
     @POST("device/saveConf")
     fun saveConf(@Body body: SaveScnConfRequest): Call<ApiEnvelope<Any>>
+
+    @POST("scn/handle")
+    fun sceneHandle(@Body body: SceneHandleRequest): Call<ApiEnvelope<Any>>
 
     @POST("article/showContent")
     fun showArticle(@Body body: ArticleQuery): Call<ApiEnvelope<ArticleContent>>

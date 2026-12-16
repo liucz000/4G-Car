@@ -14,13 +14,14 @@ import com.fourgcar.app.model.OAuthToken
 import com.fourgcar.app.model.RelayChannel
 import com.fourgcar.app.model.RelayMode
 import com.fourgcar.app.model.RelayRuntime
+import com.fourgcar.app.model.SceneHandleRequest
 import com.fourgcar.app.model.UserInfo
 import com.fourgcar.app.mqtt.MqttManager
 import com.fourgcar.app.mqtt.RelayController
 import com.fourgcar.app.util.RelayRuntimeFactory
+import com.fourgcar.app.util.SceneCommandBuilder
 import com.fourgcar.app.util.TokenStore
 import com.fourgcar.app.util.VendorConfig
-import com.google.gson.JsonArray
 import com.google.gson.JsonParser
 import retrofit2.Call
 import java.util.Locale
@@ -68,7 +69,12 @@ class RelayWidgetCommandExecutor(context: Context) {
         )
 
         if (RelayWidgetActions.ACTION_START == resolvedAction) {
-            return executeStartStop(runtime, snapshot, starting = !tokenStore.isCenterActionActive())
+            return executeStartStop(
+                runtime,
+                snapshot,
+                starting = !tokenStore.isCenterActionActive(),
+                deviceCode = device?.code?.trim().orEmpty()
+            )
         }
 
         val channel = resolveActionChannel(runtime.channels, resolvedAction)
@@ -93,14 +99,44 @@ class RelayWidgetCommandExecutor(context: Context) {
     private fun executeStartStop(
         runtime: RelayRuntime,
         snapshot: RelayWidgetSnapshot,
-        starting: Boolean
+        starting: Boolean,
+        deviceCode: String
     ): CommandResult {
-        val steps = loadSceneSteps(if (starting) "qidongList" else "stop")
-        if (steps.isEmpty()) {
+        val devId = tokenStore.loadSavedDeviceId().trim()
+        if (devId.isEmpty()) {
+            return CommandResult.failure("未绑定设备", snapshot)
+        }
+        val payload = api.getConfScn(ConfScnQuery(devId, VendorConfig.SHOP_ID)).execute().body()?.data
+        val scnConf = payload?.scnConf ?: return CommandResult.failure("读取设备配置失败", snapshot)
+        val root = JsonParser.parseString(scnConf)
+            .takeIf { it.isJsonObject }?.asJsonObject
+            ?: return CommandResult.failure("读取设备配置失败", snapshot)
+        val command = SceneCommandBuilder.buildEngineScene(root)
+            ?: return CommandResult.failure("请先在设备设置中配置启动通道", snapshot)
+        val code = deviceCode.trim().ifBlank { payload.dev?.code?.trim().orEmpty() }
+        if (code.isEmpty()) {
+            return CommandResult.failure("设备缺少 code，无法下发场景", snapshot)
+        }
+
+        val categoryId = if (starting) "qidong" else "xihuo"
+        val response = api.sceneHandle(
+            SceneHandleRequest(code, command.va13, categoryId, VendorConfig.SHOP_ID, command.count)
+        ).execute()
+        val envelope = response.body()
+        if (envelope?.code != "200") {
             return CommandResult.failure(
-                if (starting) "请先在设备设置中配置启动通道" else "请先在设备设置中配置熄火通道",
+                envelope?.msg?.trim()?.takeIf { it.isNotEmpty() } ?: "场景下发失败",
                 snapshot
             )
+        }
+
+        if (starting) {
+            tokenStore.savePrimaryLockSelection(0)
+            tokenStore.saveCenterActionActive(true)
+            tokenStore.saveVehiclePowerState(true)
+        } else {
+            tokenStore.clearCenterActionActive()
+            tokenStore.saveVehiclePowerState(false)
         }
 
         val mqtt = MqttManager(
@@ -110,88 +146,22 @@ class RelayWidgetCommandExecutor(context: Context) {
         )
         val controller = RelayController(mqtt, runtime, null)
         try {
-            mqtt.connect { _, payload -> controller.applyIncoming(payload) }
+            mqtt.connect { _, incoming -> controller.applyIncoming(incoming) }
             mqtt.subscribe(runtime.subscribeTopics)
             Thread.sleep(MQTT_SETTLE_DELAY_MS)
+            controller.requestSwitchSnapshot()
             controller.requestVoltageNow()
-            for (step in steps) {
-                if (step.delay > 0f) {
-                    Thread.sleep((step.delay * 1000f).toLong())
-                }
-                val channel = runtime.channels.firstOrNull { it.type == step.type } ?: continue
-                if (channel.mode == RelayMode.HIDDEN) {
-                    continue
-                }
-                when {
-                    step.off -> controller.executeDesiredState(channel, 0)
-                    step.offTime > 0f -> controller.pulseChannel(channel, step.offTime)
-                    else -> controller.executeDesiredState(channel, 1)
-                }
-            }
             Thread.sleep(ACTION_SETTLE_DELAY_MS)
-            if (starting) {
-                tokenStore.savePrimaryLockSelection(0)
-                tokenStore.saveCenterActionActive(true)
-                tokenStore.saveVehiclePowerState(true)
-            } else {
-                tokenStore.clearCenterActionActive()
-                tokenStore.saveVehiclePowerState(false)
-            }
             return CommandResult.success(
-                if (starting) "启动完成" else "熄火完成",
+                if (starting) "启动指令已下发" else "熄火指令已下发",
                 snapshot.copy(
-                    locked = if (starting) false else snapshot.locked,
+                    locked = resolveLockedState(runtime),
                     voltage = runtime.voltageText
                 )
             )
         } finally {
             mqtt.disconnect()
         }
-    }
-
-    @Throws(Exception::class)
-    private fun loadSceneSteps(key: String): List<WidgetSceneStep> {
-        val devId = tokenStore.loadSavedDeviceId().trim()
-        if (devId.isEmpty()) {
-            return emptyList()
-        }
-        val response = api.getConfScn(ConfScnQuery(devId, VendorConfig.SHOP_ID)).execute()
-        val scnConf = response.body()?.data?.scnConf ?: return emptyList()
-        val root = JsonParser.parseString(scnConf)
-            .takeIf { it.isJsonObject }?.asJsonObject ?: return emptyList()
-        return parseSceneSteps(root.get(key)?.takeIf { it.isJsonArray }?.asJsonArray)
-    }
-
-    private fun parseSceneSteps(array: JsonArray?): List<WidgetSceneStep> {
-        if (array == null) {
-            return emptyList()
-        }
-        val steps = ArrayList<WidgetSceneStep>()
-        for (element in array) {
-            if (!element.isJsonObject) {
-                continue
-            }
-            val obj = element.asJsonObject
-            val type = try {
-                obj.get("type")?.takeIf { !it.isJsonNull }?.asInt ?: continue
-            } catch (ignored: Exception) {
-                continue
-            }
-            val delay = try {
-                obj.get("delay")?.takeIf { !it.isJsonNull }?.asFloat ?: 0f
-            } catch (ignored: Exception) {
-                0f
-            }
-            val offTime = try {
-                obj.get("offtime")?.takeIf { !it.isJsonNull }?.asFloat ?: 0f
-            } catch (ignored: Exception) {
-                0f
-            }
-            val ud = obj.get("ud")
-            val off = ud != null && ud.isJsonArray && ud.asJsonArray.size() > 0
-            steps.add(WidgetSceneStep(type, delay, offTime, off))
-        }
-        return steps
     }
 
     private fun resolveLockedState(runtime: RelayRuntime): Boolean? {
@@ -618,13 +588,6 @@ class RelayWidgetCommandExecutor(context: Context) {
             }
         }
     }
-
-    private class WidgetSceneStep(
-        val type: Int,
-        val delay: Float,
-        val offTime: Float,
-        val off: Boolean
-    )
 
     companion object {
         private const val ACTION_FEEDBACK_TIMEOUT_MS = 6000L

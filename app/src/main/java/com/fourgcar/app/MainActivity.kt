@@ -47,9 +47,11 @@ import com.fourgcar.app.model.RelayChannel
 import com.fourgcar.app.model.RelayMode
 import com.fourgcar.app.model.RelayRuntime
 import com.fourgcar.app.model.SaveDeviceConfigRequest
+import com.fourgcar.app.model.SceneHandleRequest
 import com.fourgcar.app.mqtt.MqttManager
 import com.fourgcar.app.mqtt.RelayController
 import com.fourgcar.app.util.RelayRuntimeFactory
+import com.fourgcar.app.util.SceneCommandBuilder
 import com.fourgcar.app.util.TokenStore
 import com.fourgcar.app.util.VendorConfig
 import com.fourgcar.app.widget.RelayControlWidgetProvider
@@ -107,9 +109,9 @@ class MainActivity : AppCompatActivity() {
     private var pendingConfigSync = false
     private val homeButtonBindings = HashMap<Int, Int>()
     @Volatile
-    private var startSteps: List<SceneStep> = emptyList()
+    private var scnRoot: JsonObject? = null
     @Volatile
-    private var stopSteps: List<SceneStep> = emptyList()
+    private var vehicleCode = ""
     @Volatile
     private var windowUpSeconds = 3f
     @Volatile
@@ -628,6 +630,7 @@ class MainActivity : AppCompatActivity() {
 
         resetDeviceSession()
         bindActiveDeviceMetadata(device, devId)
+        vehicleCode = device?.code?.trim().orEmpty()
         captureServerConfigSnapshot(device)
         runtime = RelayRuntimeFactory.build(device, userCode, VendorConfig.DEFAULT_SID)
         loadWindowTimings(devId)
@@ -772,70 +775,49 @@ class MainActivity : AppCompatActivity() {
         if (centerActionRunning) {
             return
         }
-        if (controller == null || runtime == null) {
-            showToastOnUiThread("请先连接 MQTT")
+        if (runtime == null) {
+            showToastOnUiThread("请先加载设备")
             return
         }
-        if (centerActionActive) {
-            executeCenterStopSequence()
-            return
-        }
-        executeCenterStartSequence()
+        executeCenterScene(!centerActionActive)
     }
 
-    private fun executeCenterStartSequence() {
-        val steps = startSteps
-        if (steps.isEmpty()) {
+    private fun executeCenterScene(start: Boolean) {
+        val root = scnRoot
+        if (root == null) {
+            showToastOnUiThread("请先加载设备配置")
+            return
+        }
+        val command = SceneCommandBuilder.buildEngineScene(root)
+        if (command == null) {
             showToastOnUiThread("请先在设备设置中配置启动通道")
             return
         }
-        executeSceneSteps(steps, true)
-    }
-
-    private fun isMomentaryChannel(channel: RelayChannel?): Boolean {
-        return channel?.mode == RelayMode.MOMENTARY || channel?.mode == RelayMode.SMART_MOMENTARY
-    }
-
-    private fun executeCenterStopSequence() {
-        val steps = stopSteps
-        if (steps.isEmpty()) {
-            showToastOnUiThread("请先在设备设置中配置熄火通道")
+        val code = vehicleCode.trim()
+        if (code.isEmpty()) {
+            showToastOnUiThread("设备缺少 code，无法下发场景")
             return
         }
-        executeSceneSteps(steps, false)
-    }
-
-    private fun executeSceneSteps(steps: List<SceneStep>, start: Boolean) {
+        val categoryId = if (start) "qidong" else "xihuo"
         setCenterActionRunning(true)
         ioExecutor.execute {
             try {
-                for (step in steps) {
-                    if (step.delay > 0f) {
-                        sleepCenterActionStep((step.delay * 1000f).toLong())
-                    }
-                    val channel = runtime?.channels?.firstOrNull { it.type == step.type }
-                    if (channel == null || channel.mode == RelayMode.HIDDEN) {
-                        continue
-                    }
-                    val title = resolveChannelTitle(channel, step.type)
-                    when {
-                        step.off -> executeCenterSequenceStep(channel, step.type, 0, 0, "关闭" + title)
-                        step.offTime > 0f -> {
-                            registerPendingChannelAction(channel, title, null, "执行")
-                            requireController().pulseChannel(channel, step.offTime)
-                        }
-                        else -> {
-                            val expected = if (isMomentaryChannel(channel)) null else 1
-                            executeCenterSequenceStep(channel, step.type, 1, expected, "开启" + title)
-                        }
-                    }
+                val request = SceneHandleRequest(
+                    code,
+                    command.va13,
+                    categoryId,
+                    VendorConfig.SHOP_ID,
+                    command.count
+                )
+                val response = api.sceneHandle(request).execute()
+                val envelope = response.body()
+                if (envelope?.code != "200") {
+                    throw IllegalStateException(envelope?.msg?.trim()?.takeIf { it.isNotEmpty() } ?: "场景下发失败")
                 }
                 runOnUiThread {
-                    if (start) {
-                        applyPrimaryLockSelection(PRIMARY_LOCK_SELECTION_UNLOCK)
-                    }
                     centerActionActive = start
                     if (start) {
+                        applyPrimaryLockSelection(PRIMARY_LOCK_SELECTION_UNLOCK)
                         tokenStore.saveCenterActionActive(true)
                         tokenStore.saveVehiclePowerState(true)
                     } else {
@@ -845,33 +827,16 @@ class MainActivity : AppCompatActivity() {
                     updateVehicleStatusViews(null)
                     applyCenterActionState()
                     refreshWidgetFromState()
-                    showToastOnUiThread(if (start) "启动流程完成" else "熄火流程完成")
+                    showToastOnUiThread(if (start) "启动指令已下发" else "熄火指令已下发")
                     setCenterActionRunning(false)
                 }
+                Thread.sleep(SCENE_FEEDBACK_DELAY_MS)
+                controller?.requestSwitchSnapshot()
+                controller?.requestVoltageNow()
             } catch (e: Exception) {
-                handleCenterActionFailure(if (start) "启动流程失败" else "熄火流程失败", e)
+                handleCenterActionFailure(if (start) "启动失败" else "熄火失败", e)
             }
         }
-    }
-
-    private fun executeCenterSequenceStep(
-        channel: RelayChannel,
-        labelIndex: Int,
-        desiredState: Int,
-        expectedState: Int?,
-        tag: String
-    ) {
-        registerPendingChannelAction(
-            channel,
-            resolveChannelTitle(channel, labelIndex),
-            expectedState,
-            resolveResultActionText(expectedState)
-        )
-        requireController().executeDesiredState(channel, desiredState)
-    }
-
-    private fun sleepCenterActionStep(delayMs: Long) {
-        Thread.sleep(delayMs)
     }
 
     private fun handleCenterActionFailure(prefix: String, e: Exception) {
@@ -1367,6 +1332,11 @@ class MainActivity : AppCompatActivity() {
             val scnConf = body?.data?.scnConf ?: return
             val root = JsonParser.parseString(scnConf)
                 .takeIf { it.isJsonObject }?.asJsonObject ?: return
+            scnRoot = root
+            val code = body?.data?.dev?.code?.trim().orEmpty()
+            if (code.isNotEmpty()) {
+                vehicleCode = code
+            }
             val open = root.getAsJsonObject("open")
             val close = root.getAsJsonObject("close")
             val openValue = open?.get("val1")?.takeIf { !it.isJsonNull }?.asFloat
@@ -1377,11 +1347,6 @@ class MainActivity : AppCompatActivity() {
             if (closeValue != null) {
                 windowDownSeconds = max(0.5f, closeValue)
             }
-            val startArray = root.get("qidongList")?.takeIf { it.isJsonArray }?.asJsonArray
-            val stopArray = root.get("stop")?.takeIf { it.isJsonArray }?.asJsonArray
-            startSteps = parseSceneSteps(startArray)
-            stopSteps = parseSceneSteps(stopArray)
-
             val btns = root.getAsJsonObject("btns")
             if (btns != null) {
                 val names = HashMap<String, String>()
@@ -1406,42 +1371,6 @@ class MainActivity : AppCompatActivity() {
             }
         } catch (ignored: Exception) {
         }
-    }
-
-    private fun parseSceneSteps(array: JsonArray?): List<SceneStep> {
-        if (array == null) {
-            return emptyList()
-        }
-        val steps = ArrayList<SceneStep>()
-        for (element in array) {
-            if (!element.isJsonObject) {
-                continue
-            }
-            val obj = element.asJsonObject
-            val typeElement = obj.get("type") ?: continue
-            if (typeElement.isJsonNull) {
-                continue
-            }
-            val type = try {
-                typeElement.asInt
-            } catch (ignored: Exception) {
-                continue
-            }
-            val delay = try {
-                obj.get("delay")?.takeIf { !it.isJsonNull }?.asFloat ?: 0f
-            } catch (ignored: Exception) {
-                0f
-            }
-            val offTime = try {
-                obj.get("offtime")?.takeIf { !it.isJsonNull }?.asFloat ?: 0f
-            } catch (ignored: Exception) {
-                0f
-            }
-            val ud = obj.get("ud")
-            val off = ud != null && ud.isJsonArray && ud.asJsonArray.size() > 0
-            steps.add(SceneStep(type, delay, offTime, off))
-        }
-        return steps
     }
 
     private fun resolvePowerChannel(): RelayChannel? = resolveChannelByAction("power", 2)
@@ -2339,6 +2268,8 @@ class MainActivity : AppCompatActivity() {
         currentProductId = ""
         currentDeviceStatus = null
         serverConfigChannelStates = IntArray(0)
+        scnRoot = null
+        vehicleCode = ""
     }
 
     private fun disconnectMqttQuietly() {
@@ -2465,13 +2396,6 @@ class MainActivity : AppCompatActivity() {
         val aircon: RelayChannel?
     )
 
-    private class SceneStep(
-        val type: Int,
-        val delay: Float,
-        val offTime: Float,
-        val off: Boolean
-    )
-
     private class PendingChannelAction(
         val channelType: Int,
         val label: String,
@@ -2519,6 +2443,7 @@ class MainActivity : AppCompatActivity() {
         private const val CHANNEL_ACTION_TIMEOUT_MS = 6000L
         private const val REFRESH_RESULT_TIMEOUT_MS = 6000L
         private const val VOLTAGE_REFRESH_INTERVAL_MS = 30000L
+        private const val SCENE_FEEDBACK_DELAY_MS = 1000L
         private const val PRIMARY_LOCK_SELECTION_NONE = -1
         private const val PRIMARY_LOCK_SELECTION_UNLOCK = 0
         private const val PRIMARY_LOCK_SELECTION_LOCK = 1
