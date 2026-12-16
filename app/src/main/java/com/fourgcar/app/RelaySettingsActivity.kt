@@ -674,9 +674,9 @@ class RelaySettingsActivity : AppCompatActivity() {
         if (!gj.has("fat")) gj.addProperty("fat", 34)
         if (!gj.has("fix")) {
             when {
-                abs(bat - 12f) <= 2f -> gj.addProperty("fix", 66)
-                abs(bat - 5f) <= 2f -> gj.addProperty("fix", 35)
-                else -> gj.addProperty("fix", "55")
+                bat <= 4.5f -> gj.addProperty("fix", 18)
+                abs(bat - 5f) <= 2f -> gj.addProperty("fix", 24)
+                else -> gj.addProperty("fix", 55)
             }
         }
         gj.addProperty("bat", bat)

@@ -48,7 +48,8 @@ object RelayRuntimeFactory {
                 RelayChannel(
                     i,
                     resolveChannelName(item, i),
-                    getInt(item, "sta", 0),
+                    // 与原 APK 首页一致：启动时状态未知按关闭处理，全部依赖设备实时回传
+                    0,
                     RelayMode.fromVendorName(getString(item, "keyMode", null)),
                     getFloatObject(item, "offtime"),
                     getFloatObject(item, "delay"),
@@ -111,7 +112,12 @@ object RelayRuntimeFactory {
             sav = "0"
         }
         val fat = getIntObject(gjConf, "fat")
-        val fix = getIntObject(gjConf, "fix")
+        var fix = getIntObject(gjConf, "fix")
+        // 旧版本保存设置时误把 12V 的偏移写成 66，按厂商说明 12V 应为 55
+        val bat = getFloatObject(gjConf, "bat")
+        if (fix == 66 && bat != null && bat >= 10f && bat <= 14f) {
+            fix = 55
+        }
         return VoltageConfig(freq, value, gt, type, ud, sav, fat, fix)
     }
 

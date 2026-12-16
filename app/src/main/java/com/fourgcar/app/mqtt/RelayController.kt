@@ -25,6 +25,7 @@ class RelayController(
     fun initAfterSubscribe() {
         sendVoltageConfigIfNeeded()
         requestVoltage()
+        requestSwitchSnapshot()
         Thread.sleep(3000L)
         requestChannelStatus()
     }
@@ -33,6 +34,7 @@ class RelayController(
     fun queryStatus() {
         sendVoltageConfigIfNeeded()
         requestVoltage()
+        requestSwitchSnapshot()
         Thread.sleep(3000L)
         requestChannelStatus()
     }
@@ -358,6 +360,14 @@ class RelayController(
     @Throws(Exception::class)
     fun requestVoltageNow() {
         requestVoltage()
+    }
+
+    /**
+     * 与原 APK 首页一致：op=10 ctr=2 请求一次全部通道开关状态
+     */
+    @Throws(Exception::class)
+    fun requestSwitchSnapshot() {
+        publishManagement(jsonWithData(10, 2))
     }
 
     @Throws(Exception::class)

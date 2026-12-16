@@ -176,8 +176,9 @@ class MainActivity : AppCompatActivity() {
             ioExecutor.execute {
                 try {
                     controller?.requestVoltageNow()
+                    controller?.requestSwitchSnapshot()
                 } catch (e: Exception) {
-                    appendLog("刷新电压失败：" + formatErrorMessage(e))
+                    appendLog("刷新状态失败：" + formatErrorMessage(e))
                 }
             }
             mainHandler.postDelayed(this, VOLTAGE_REFRESH_INTERVAL_MS)
@@ -1211,7 +1212,7 @@ class MainActivity : AppCompatActivity() {
         val lockChannel = pick(1, "lock", 1)
         val windowChannel = pick(2, "window", 2)
         val trunkChannel = pick(3, "trunk", 3)
-        val powerChannel = pick(4, "power", 4)
+        val powerChannel = pick(4, "power", 2)
         val ignitionChannel = pick(5, "ignition", 5)
         val airconChannel = pick(6, "aircon", 6)
         return ResolvedControlChannels(
