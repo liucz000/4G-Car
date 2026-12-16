@@ -895,7 +895,7 @@ class MainActivity : AppCompatActivity() {
             tvStartStopSubLabel.text = "STOP"
             tvStartStopLabel.setTextColor(COLOR_CENTER_ACTION_ACTIVE_TEXT)
             tvStartStopSubLabel.setTextColor(COLOR_CENTER_ACTION_ACTIVE_TEXT)
-            viewStartStopDivider.setBackgroundColor(COLOR_CENTER_ACTION_DIVIDER)
+            viewStartStopDivider.setBackgroundColor(COLOR_CENTER_ACTION_DIVIDER_ACTIVE)
             return
         }
 
@@ -962,7 +962,7 @@ class MainActivity : AppCompatActivity() {
         button.alpha =
             if (enabled || displayStateWithoutController || waitingServerStatus) 1f else 0.92f
         if (button is MaterialButton) {
-            button.strokeWidth = dp(2)
+            button.strokeWidth = dp(1)
             button.strokeColor = ColorStateList.valueOf(strokeColor)
             button.rippleColor = ColorStateList.valueOf(strokeColor)
             button.iconTint = ColorStateList.valueOf(textColor)
@@ -1391,8 +1391,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateVehicleStatusViews(powerChannel: RelayChannel?) {
-        tvDoorLockStatus.text = "门锁状态:" + resolveDoorLockStatusText()
-        tvPowerStatus.text = "通电状态:" + resolveVehiclePowerStatusText(powerChannel)
+        val unlocked = primaryLockSelection == PRIMARY_LOCK_SELECTION_UNLOCK
+        tvDoorLockStatus.text = if (unlocked) "已解锁" else "已上锁"
+        tvDoorLockStatus.setTextColor(if (unlocked) COLOR_STATUS_ON else COLOR_STATUS_OFF)
+
+        val powered = resolveVehiclePowerStatusText(powerChannel) == "开启"
+        tvPowerStatus.text = if (powered) "已通电" else "未通电"
+        tvPowerStatus.setTextColor(if (powered) COLOR_STATUS_ON else COLOR_STATUS_OFF)
     }
 
     private fun resolveDoorLockStatusText(): String {
@@ -2308,20 +2313,23 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
-        private val COLOR_RELAY_ON = Color.parseColor("#DDF7F5")
-        private val COLOR_RELAY_OFF = Color.parseColor("#FBFFFF")
-        private val COLOR_RELAY_DISABLED = Color.parseColor("#EEF6F7")
-        private val COLOR_RELAY_TEXT_DARK = Color.parseColor("#35555E")
-        private val COLOR_RELAY_TEXT_MUTED = Color.parseColor("#78AFB8")
-        private val COLOR_RELAY_TEXT_WARNING = Color.parseColor("#8B6723")
-        private val COLOR_RELAY_STROKE_ON = Color.parseColor("#8FD7DC")
-        private val COLOR_RELAY_STROKE_OFF = Color.parseColor("#CBEAEC")
-        private val COLOR_RELAY_STROKE_DISABLED = Color.parseColor("#DCECEE")
-        private val COLOR_RELAY_UNKNOWN = Color.parseColor("#FFF6E8")
-        private val COLOR_RELAY_STROKE_WARNING = Color.parseColor("#E6C685")
+        private val COLOR_RELAY_ON = Color.parseColor("#EAF1FF")
+        private val COLOR_RELAY_OFF = Color.parseColor("#FFFFFF")
+        private val COLOR_RELAY_DISABLED = Color.parseColor("#F2F4F8")
+        private val COLOR_RELAY_TEXT_DARK = Color.parseColor("#1A1D21")
+        private val COLOR_RELAY_TEXT_MUTED = Color.parseColor("#5B6472")
+        private val COLOR_RELAY_TEXT_WARNING = Color.parseColor("#8A5A00")
+        private val COLOR_RELAY_STROKE_ON = Color.parseColor("#BBD4FF")
+        private val COLOR_RELAY_STROKE_OFF = Color.parseColor("#E7ECF4")
+        private val COLOR_RELAY_STROKE_DISABLED = Color.parseColor("#E9EDF3")
+        private val COLOR_RELAY_UNKNOWN = Color.parseColor("#FFF5E6")
+        private val COLOR_RELAY_STROKE_WARNING = Color.parseColor("#F0CE9A")
+        private val COLOR_STATUS_ON = Color.parseColor("#12B76A")
+        private val COLOR_STATUS_OFF = Color.parseColor("#7A828E")
         private val COLOR_SURFACE = Color.parseColor("#F6FBFC")
-        private val COLOR_CENTER_ACTION_ACTIVE_TEXT = Color.parseColor("#35555E")
-        private val COLOR_CENTER_ACTION_DIVIDER = Color.parseColor("#CBEAEC")
+        private val COLOR_CENTER_ACTION_ACTIVE_TEXT = Color.parseColor("#FFFFFF")
+        private val COLOR_CENTER_ACTION_DIVIDER = Color.parseColor("#DCE5F2")
+        private val COLOR_CENTER_ACTION_DIVIDER_ACTIVE = Color.parseColor("#66FFFFFF")
 
         private const val CHANNEL_ACTION_TIMEOUT_MS = 6000L
         private const val REFRESH_RESULT_TIMEOUT_MS = 6000L

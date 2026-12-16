@@ -1,16 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="screen_surface">#F6FBFC</color>
-    <color name="screen_on_surface">#35555E</color>
-    <color name="control_surface">#FBFFFF</color>
-    <color name="control_text_primary">#78AFB8</color>
-    <color name="control_stroke">#CBEAEC</color>
-    <color name="panel_surface">#FCFFFF</color>
-    <color name="panel_stroke">#D7ECEF</color>
-    <color name="control_fill">#FBFFFF</color>
-    <color name="control_fill_active">#DDF7F5</color>
-    <color name="control_fill_disabled">#EEF6F7</color>
-    <color name="control_outline">#CBEAEC</color>
-    <color name="control_icon">#78AFB8</color>
-    <color name="log_panel_surface">#FCFFFF</color>
+    <color name="screen_surface">#F2F5FA</color>
+    <color name="screen_on_surface">#191C1F</color>
+    <color name="control_surface">#FFFFFF</color>
+    <color name="control_text_primary">#1A1D21</color>
+    <color name="control_stroke">#E7ECF4</color>
+    <color name="panel_surface">#FFFFFF</color>
+    <color name="panel_stroke">#E7ECF4</color>
+    <color name="control_fill">#FFFFFF</color>
+    <color name="control_fill_active">#EAF1FF</color>
+    <color name="control_fill_disabled">#F2F4F8</color>
+    <color name="control_outline">#E7ECF4</color>
+    <color name="control_icon">#4B5563</color>
+    <color name="log_panel_surface">#FFFFFF</color>
+    <color name="miuix_accent">#3482FF</color>
+    <color name="miuix_text_secondary">#7A828E</color>
+    <color name="miuix_success">#12B76A</color>
 </resources>
