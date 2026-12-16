@@ -44,15 +44,23 @@ class RelayWidgetCommandService : Service() {
 
     private fun runCommand(action: String, actionLabel: String, startId: Int) {
         var statusMessage = actionLabel + "失败：" + getString(R.string.widget_error_unknown)
+        var snapshot: RelayWidgetSnapshot? = null
         try {
             val result = RelayWidgetCommandExecutor(applicationContext).execute(action)
             statusMessage = result.message
+            snapshot = result.snapshot
             showToast(result.message)
         } catch (e: Exception) {
             statusMessage = actionLabel + "失败：" + formatErrorMessage(e)
             showToast(statusMessage)
         } finally {
-            RelayControlWidgetProvider.updateAllWidgets(applicationContext, statusMessage)
+            val previous = RelayWidgetStateStore.load(applicationContext)
+            val updated = (snapshot ?: previous).copy(
+                deviceName = snapshot?.deviceName?.takeIf { it.isNotBlank() && it != "未绑定设备" }
+                    ?: previous.deviceName,
+                message = statusMessage
+            )
+            RelayControlWidgetProvider.updateAllWidgets(applicationContext, updated)
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf(startId)
         }

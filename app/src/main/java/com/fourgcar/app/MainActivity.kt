@@ -52,7 +52,9 @@ import com.fourgcar.app.mqtt.RelayController
 import com.fourgcar.app.util.RelayRuntimeFactory
 import com.fourgcar.app.util.TokenStore
 import com.fourgcar.app.util.VendorConfig
+import com.fourgcar.app.widget.RelayControlWidgetProvider
 import com.fourgcar.app.widget.RelayWidgetActions
+import com.fourgcar.app.widget.RelayWidgetSnapshot
 import com.google.android.material.button.MaterialButton
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
@@ -1008,6 +1010,30 @@ class MainActivity : AppCompatActivity() {
         bindButton(relayButtons[5], channels.ignition, 5)
         bindCustomButton(relayButtons[6], 6)
         updateVehicleStatusViews(channels.power)
+        pushWidgetSnapshot(channels.unlock, channels.lock)
+    }
+
+    private fun pushWidgetSnapshot(unlockChannel: RelayChannel?, lockChannel: RelayChannel?) {
+        val activeRuntime = runtime ?: return
+        val locked = when {
+            lockChannel != null && lockChannel.sta == 1 -> true
+            unlockChannel != null && unlockChannel.sta == 1 -> false
+            else -> when (tokenStore.loadPrimaryLockSelection()) {
+                1 -> true
+                0 -> false
+                else -> null
+            }
+        }
+        RelayControlWidgetProvider.updateAllWidgets(
+            applicationContext,
+            RelayWidgetSnapshot(
+                deviceName = device?.devName?.trim().orEmpty().ifBlank { "未绑定设备" },
+                online = device?.status == 1,
+                locked = locked,
+                voltage = activeRuntime.voltageText,
+                message = ""
+            )
+        )
     }
 
     private fun bindCustomButton(button: Button, slot: Int) {

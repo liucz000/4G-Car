@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import android.widget.RemoteViews
 import com.fourgcar.app.R
 
@@ -13,7 +14,7 @@ class RelayControlWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         if (Intent.ACTION_MY_PACKAGE_REPLACED == intent.action) {
-            updateAllWidgets(context, context.getString(R.string.widget_status_idle))
+            updateAllWidgets(context, RelayWidgetStateStore.load(context))
         }
     }
 
@@ -22,10 +23,11 @@ class RelayControlWidgetProvider : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray
     ) {
+        val snapshot = RelayWidgetStateStore.load(context)
         for (appWidgetId in appWidgetIds) {
             appWidgetManager.updateAppWidget(
                 appWidgetId,
-                buildRemoteViews(context, appWidgetId, context.getString(R.string.widget_status_idle))
+                buildRemoteViews(context, appWidgetId, snapshot)
             )
         }
     }
@@ -39,13 +41,17 @@ class RelayControlWidgetProvider : AppWidgetProvider() {
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
         appWidgetManager.updateAppWidget(
             appWidgetId,
-            buildRemoteViews(context, appWidgetId, context.getString(R.string.widget_status_idle))
+            buildRemoteViews(context, appWidgetId, RelayWidgetStateStore.load(context))
         )
     }
 
     companion object {
+        private const val COLOR_ONLINE = "#12B76A"
+        private const val COLOR_OFFLINE = "#9AA3AD"
+
         @JvmStatic
-        fun updateAllWidgets(context: Context, statusText: String) {
+        fun updateAllWidgets(context: Context, snapshot: RelayWidgetSnapshot) {
+            RelayWidgetStateStore.save(context, snapshot)
             val appWidgetManager = AppWidgetManager.getInstance(context) ?: return
             val provider = ComponentName(context, RelayControlWidgetProvider::class.java)
             val ids = appWidgetManager.getAppWidgetIds(provider)
@@ -55,14 +61,65 @@ class RelayControlWidgetProvider : AppWidgetProvider() {
             for (appWidgetId in ids) {
                 appWidgetManager.updateAppWidget(
                     appWidgetId,
-                    buildRemoteViews(context, appWidgetId, statusText)
+                    buildRemoteViews(context, appWidgetId, snapshot)
                 )
             }
         }
 
-        private fun buildRemoteViews(context: Context, appWidgetId: Int, statusText: String): RemoteViews {
+        @JvmStatic
+        fun updateMessage(context: Context, message: String) {
+            val current = RelayWidgetStateStore.load(context)
+            updateAllWidgets(context, current.copy(message = message))
+        }
+
+        @JvmStatic
+        fun updateAllWidgets(context: Context, statusText: String) {
+            updateMessage(context, statusText)
+        }
+
+        private fun buildRemoteViews(
+            context: Context,
+            appWidgetId: Int,
+            snapshot: RelayWidgetSnapshot
+        ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_relay_control)
-            views.setTextViewText(R.id.widgetStatusText, statusText)
+            views.setTextViewText(R.id.widgetDeviceName, snapshot.deviceName)
+
+            val online = snapshot.online
+            views.setTextViewText(
+                R.id.widgetOnlineText,
+                when (online) {
+                    true -> "● 在线"
+                    false -> "● 离线"
+                    else -> "● 未连接"
+                }
+            )
+            views.setTextColor(
+                R.id.widgetOnlineText,
+                android.graphics.Color.parseColor(if (online == true) COLOR_ONLINE else COLOR_OFFLINE)
+            )
+
+            views.setTextViewText(
+                R.id.widgetLockStatus,
+                when (snapshot.locked) {
+                    true -> "已上锁"
+                    false -> "已解锁"
+                    else -> "锁状态未知"
+                }
+            )
+            views.setTextViewText(R.id.widgetVoltageText, "电压 " + snapshot.voltage)
+
+            if (snapshot.message.isBlank()) {
+                views.setViewVisibility(R.id.widgetStatusText, View.GONE)
+            } else {
+                views.setViewVisibility(R.id.widgetStatusText, View.VISIBLE)
+                views.setTextViewText(R.id.widgetStatusText, snapshot.message)
+            }
+
+            views.setOnClickPendingIntent(
+                R.id.widgetHeaderRow,
+                RelayWidgetActions.buildOpenAppPendingIntent(context, appWidgetId * 10)
+            )
             views.setOnClickPendingIntent(
                 R.id.widgetUnlockAction,
                 RelayWidgetActions.buildActivityPendingIntent(
@@ -77,6 +134,14 @@ class RelayControlWidgetProvider : AppWidgetProvider() {
                     context,
                     RelayWidgetActions.ACTION_LOCK,
                     appWidgetId * 10 + 2
+                )
+            )
+            views.setOnClickPendingIntent(
+                R.id.widgetStartAction,
+                RelayWidgetActions.buildActivityPendingIntent(
+                    context,
+                    RelayWidgetActions.ACTION_START,
+                    appWidgetId * 10 + 3
                 )
             )
             return views
