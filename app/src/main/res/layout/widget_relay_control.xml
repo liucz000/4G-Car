@@ -3,9 +3,11 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/bg_widget_panel"
-    android:gravity="center_vertical"
     android:orientation="vertical"
-    android:padding="10dp">
+    android:paddingStart="10dp"
+    android:paddingTop="10dp"
+    android:paddingEnd="10dp"
+    android:paddingBottom="12dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -68,10 +70,14 @@
             android:textSize="9sp" />
     </LinearLayout>
 
+    <Space
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="34dp"
-        android:layout_marginTop="8dp"
+        android:layout_height="46dp"
         android:baselineAligned="false"
         android:orientation="horizontal">
 
@@ -92,7 +98,7 @@
                 android:gravity="center"
                 android:text="解锁"
                 android:textColor="#7A808A"
-                android:textSize="12sp"
+                android:textSize="13sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -105,7 +111,7 @@
                 android:gravity="center"
                 android:text="解锁"
                 android:textColor="#FFFFFF"
-                android:textSize="12sp"
+                android:textSize="13sp"
                 android:textStyle="bold"
                 android:visibility="gone" />
         </FrameLayout>
@@ -128,7 +134,7 @@
                 android:gravity="center"
                 android:text="锁车"
                 android:textColor="#7A808A"
-                android:textSize="12sp"
+                android:textSize="13sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -141,7 +147,7 @@
                 android:gravity="center"
                 android:text="锁车"
                 android:textColor="#FFFFFF"
-                android:textSize="12sp"
+                android:textSize="13sp"
                 android:textStyle="bold"
                 android:visibility="gone" />
         </FrameLayout>
@@ -163,7 +169,7 @@
                 android:gravity="center"
                 android:text="启动"
                 android:textColor="#7A808A"
-                android:textSize="12sp"
+                android:textSize="13sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -176,7 +182,7 @@
                 android:gravity="center"
                 android:text="熄火"
                 android:textColor="#FFFFFF"
-                android:textSize="12sp"
+                android:textSize="13sp"
                 android:textStyle="bold"
                 android:visibility="gone" />
         </FrameLayout>
@@ -186,11 +192,11 @@
         android:id="@+id/widgetStatusText"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="3dp"
+        android:layout_marginTop="6dp"
         android:ellipsize="end"
         android:gravity="center"
         android:maxLines="1"
         android:text="@string/widget_status_idle"
         android:textColor="#9AA3AD"
-        android:textSize="8sp" />
+        android:textSize="9sp" />
 </LinearLayout>
