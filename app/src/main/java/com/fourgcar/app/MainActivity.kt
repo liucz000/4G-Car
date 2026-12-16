@@ -349,8 +349,8 @@ class MainActivity : AppCompatActivity() {
         updateToolbarTitle(getString(R.string.label_device_placeholder))
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.statusBarColor = Color.TRANSPARENT
-        window.navigationBarColor = COLOR_SURFACE
+        window.statusBarColor = Color.parseColor("#D8E5F1")
+        window.navigationBarColor = Color.parseColor("#FFFFFF")
 
         val insetsController =
             WindowCompat.getInsetsController(window, window.decorView)
