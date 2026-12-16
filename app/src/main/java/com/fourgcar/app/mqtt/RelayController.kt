@@ -356,7 +356,12 @@ class RelayController(
     }
 
     @Throws(Exception::class)
-    private fun requestChannelStatus() {
+    fun requestVoltageNow() {
+        requestVoltage()
+    }
+
+    @Throws(Exception::class)
+    fun requestChannelStatus() {
         val data = JsonObject()
         data.addProperty("op", 31)
         publishManagement(data)

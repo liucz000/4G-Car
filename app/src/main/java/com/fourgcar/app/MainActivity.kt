@@ -160,6 +160,30 @@ class MainActivity : AppCompatActivity() {
         runPendingWidgetActionIfReady()
     }
 
+    override fun onResume() {
+        super.onResume()
+        mainHandler.removeCallbacks(voltageRefreshRunnable)
+        mainHandler.postDelayed(voltageRefreshRunnable, VOLTAGE_REFRESH_INTERVAL_MS)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        mainHandler.removeCallbacks(voltageRefreshRunnable)
+    }
+
+    private val voltageRefreshRunnable = object : Runnable {
+        override fun run() {
+            ioExecutor.execute {
+                try {
+                    controller?.requestVoltageNow()
+                } catch (e: Exception) {
+                    appendLog("刷新电压失败：" + formatErrorMessage(e))
+                }
+            }
+            mainHandler.postDelayed(this, VOLTAGE_REFRESH_INTERVAL_MS)
+        }
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         val action = pendingWidgetAction
@@ -1262,7 +1286,7 @@ class MainActivity : AppCompatActivity() {
         return steps
     }
 
-    private fun resolvePowerChannel(): RelayChannel? = resolveChannelByAction("power", 4)
+    private fun resolvePowerChannel(): RelayChannel? = resolveChannelByAction("power", 2)
 
     private fun resolveIgnitionChannel(): RelayChannel? = resolveChannelByAction("ignition", 5)
 
@@ -1345,7 +1369,9 @@ class MainActivity : AppCompatActivity() {
                 name.contains("尾门") ||
                 name.contains("后备箱") ||
                 name.contains("trunk")
-            "power" -> name.contains("通电") ||
+            "power" -> name.contains("钥匙") ||
+                name.contains("通电") ||
+                name.contains("供电") ||
                 name.contains("上电") ||
                 name.contains("acc") ||
                 name.contains("电源") ||
@@ -1405,14 +1431,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun resolveVehiclePowerStatusText(powerChannel: RelayChannel?): String {
-        if (powerChannel != null && isBinarySwitchState(powerChannel.sta)) {
-            val active = powerChannel.sta == 1
-            tokenStore.saveVehiclePowerState(active)
-            return if (active) "开启" else "关闭"
+        // 通电状态只读取钥匙供电通道的实时开关状态，不用本地记忆值兜底
+        if (powerChannel == null || !isBinarySwitchState(powerChannel.sta)) {
+            return "关闭"
         }
-
-        val savedPowerState = tokenStore.loadVehiclePowerState()
-        return if (savedPowerState == true) "开启" else "关闭"
+        val active = powerChannel.sta == 1
+        tokenStore.saveVehiclePowerState(active)
+        return if (active) "开启" else "关闭"
     }
 
     private fun isStatelessActionButton(labelIndex: Int): Boolean {
@@ -2333,6 +2358,7 @@ class MainActivity : AppCompatActivity() {
 
         private const val CHANNEL_ACTION_TIMEOUT_MS = 6000L
         private const val REFRESH_RESULT_TIMEOUT_MS = 6000L
+        private const val VOLTAGE_REFRESH_INTERVAL_MS = 30000L
         private const val PRIMARY_LOCK_SELECTION_NONE = -1
         private const val PRIMARY_LOCK_SELECTION_UNLOCK = 0
         private const val PRIMARY_LOCK_SELECTION_LOCK = 1

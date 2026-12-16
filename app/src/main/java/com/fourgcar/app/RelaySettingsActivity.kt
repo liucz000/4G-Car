@@ -644,32 +644,42 @@ class RelaySettingsActivity : AppCompatActivity() {
     }
 
     private fun buildGjConf(bat: Float): JsonObject {
-        val gj = JsonObject()
         if (bat <= 0f) {
+            val gj = JsonObject()
             gj.addProperty("freq", 0)
             return gj
         }
 
-        gj.addProperty("val", 0)
-        val rap = JsonArray()
-        rap.add("公众号")
-        gj.add("rap", rap)
-        gj.addProperty("freqUnit", "小时")
-        gj.addProperty("gtstr", "大于")
-        gj.addProperty("icon", "电量")
-        gj.addProperty("freq", 4320)
-        gj.addProperty("type", 0)
-        gj.addProperty("gt", 0)
-        gj.addProperty("ud", 2)
-        gj.addProperty("silentime", 21600)
-        gj.addProperty("bat", bat)
-        gj.addProperty("fat", 34)
-        gj.addProperty("tel", "")
-        when {
-            abs(bat - 12f) <= 2f -> gj.addProperty("fix", 66)
-            abs(bat - 5f) <= 2f -> gj.addProperty("fix", 35)
-            else -> gj.addProperty("fix", "55")
+        // 保留原设备上的电量标定值（fix/fat）和报警设置，避免覆盖后电压显示失真
+        val existing = deviceConf?.get("gjConf")
+            ?.takeIf { it.isJsonObject }
+            ?.asJsonObject
+            ?.deepCopy() ?: JsonObject()
+        val gj = existing
+        if (!gj.has("val")) gj.addProperty("val", 0)
+        if (!gj.has("rap")) {
+            val rap = JsonArray()
+            rap.add("公众号")
+            gj.add("rap", rap)
         }
+        if (!gj.has("freqUnit")) gj.addProperty("freqUnit", "小时")
+        if (!gj.has("gtstr")) gj.addProperty("gtstr", "大于")
+        if (!gj.has("icon")) gj.addProperty("icon", "电量")
+        if (!gj.has("freq")) gj.addProperty("freq", 4320)
+        if (!gj.has("type")) gj.addProperty("type", 0)
+        if (!gj.has("gt")) gj.addProperty("gt", 0)
+        if (!gj.has("ud")) gj.addProperty("ud", 2)
+        if (!gj.has("silentime")) gj.addProperty("silentime", 21600)
+        if (!gj.has("tel")) gj.addProperty("tel", "")
+        if (!gj.has("fat")) gj.addProperty("fat", 34)
+        if (!gj.has("fix")) {
+            when {
+                abs(bat - 12f) <= 2f -> gj.addProperty("fix", 66)
+                abs(bat - 5f) <= 2f -> gj.addProperty("fix", 35)
+                else -> gj.addProperty("fix", "55")
+            }
+        }
+        gj.addProperty("bat", bat)
         return gj
     }
 
