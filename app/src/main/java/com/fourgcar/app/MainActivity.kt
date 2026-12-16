@@ -1015,18 +1015,18 @@ class MainActivity : AppCompatActivity() {
     private fun bindFlowButton(button: Button, slot: Int, start: Boolean) {
         button.visibility = View.VISIBLE
         button.text = if (start) "启动" else "熄火"
-        button.isEnabled = controller != null
+        button.isEnabled = true
         styleRelayButton(button, null, controller != null, if (slot == 6) 2 else slot)
         button.setOnTouchListener(null)
-        button.setOnClickListener(
+        button.setOnClickListener {
             if (controller == null) {
-                null
+                showToastOnUiThread("请先连接 MQTT")
+            } else if (start) {
+                executeCenterStartSequence()
             } else {
-                View.OnClickListener {
-                    if (start) executeCenterStartSequence() else executeCenterStopSequence()
-                }
+                executeCenterStopSequence()
             }
-        )
+        }
     }
 
     private fun bindFunctionButton(button: Button, binding: Int) {
@@ -1035,10 +1035,10 @@ class MainActivity : AppCompatActivity() {
         if (channel == null || channel.mode == RelayMode.HIDDEN) {
             button.visibility = View.VISIBLE
             button.text = title
-            button.isEnabled = false
+            button.isEnabled = true
             styleRelayButton(button, null, false, functionStyleIndex(binding))
             button.setOnTouchListener(null)
-            button.setOnClickListener { showToastOnUiThread("未配置" + title + "通道") }
+            button.setOnClickListener { showToastOnUiThread("未配置" + title + "通道，长按可选择功能") }
             return
         }
         bindButton(button, channel, channel.type)
@@ -1079,13 +1079,17 @@ class MainActivity : AppCompatActivity() {
         )
         button.visibility = View.VISIBLE
         button.text = title
-        button.isEnabled = controller != null
+        button.isEnabled = true
         val styleIndex = if (slot == 6) 2 else slot
         styleRelayButton(button, synthetic, controller != null, styleIndex)
         button.setOnTouchListener(null)
-        button.setOnClickListener(
-            if (controller == null) null else View.OnClickListener { performWindowAction(up) }
-        )
+        button.setOnClickListener {
+            if (controller == null) {
+                showToastOnUiThread("请先连接 MQTT")
+            } else {
+                performWindowAction(up)
+            }
+        }
     }
 
     private fun windowTitle(value: Int): String {
@@ -1620,22 +1624,22 @@ class MainActivity : AppCompatActivity() {
         if (channel == null || channel.mode == RelayMode.HIDDEN) {
             button.visibility = if (channel == null) View.VISIBLE else View.GONE
             button.text = buildButtonLabel(null, labelIndex)
-            button.isEnabled = false
+            button.isEnabled = true
             styleRelayButton(button, null, false, labelIndex)
             button.setOnTouchListener(null)
-            button.setOnClickListener(null)
+            button.setOnClickListener { showToastOnUiThread("通道未配置，长按可选择功能") }
             return
         }
 
         button.visibility = View.VISIBLE
         button.text = buildButtonLabel(channel, labelIndex)
-        button.isEnabled = controller != null
+        button.isEnabled = true
         styleRelayButton(button, channel, controller != null, labelIndex)
 
         val activeController = controller
         if (activeController == null) {
             button.setOnTouchListener(null)
-            button.setOnClickListener(null)
+            button.setOnClickListener { showToastOnUiThread("请先连接 MQTT") }
             return
         }
 
