@@ -117,12 +117,8 @@ class RelayControlWidgetProvider : AppWidgetProvider() {
             }
 
             views.setOnClickPendingIntent(
-                R.id.widgetHeaderRow,
-                RelayWidgetActions.buildOpenAppPendingIntent(context, appWidgetId * 10)
-            )
-            views.setOnClickPendingIntent(
                 R.id.widgetUnlockAction,
-                RelayWidgetActions.buildActivityPendingIntent(
+                RelayWidgetActions.buildCommandPendingIntent(
                     context,
                     RelayWidgetActions.ACTION_UNLOCK,
                     appWidgetId * 10 + 1
@@ -130,7 +126,7 @@ class RelayControlWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(
                 R.id.widgetLockAction,
-                RelayWidgetActions.buildActivityPendingIntent(
+                RelayWidgetActions.buildCommandPendingIntent(
                     context,
                     RelayWidgetActions.ACTION_LOCK,
                     appWidgetId * 10 + 2
@@ -138,7 +134,7 @@ class RelayControlWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(
                 R.id.widgetStartAction,
-                RelayWidgetActions.buildActivityPendingIntent(
+                RelayWidgetActions.buildCommandPendingIntent(
                     context,
                     RelayWidgetActions.ACTION_START,
                     appWidgetId * 10 + 3

@@ -28,13 +28,6 @@
             android:label="按钮设置"
             android:launchMode="singleTop" />
 
-        <activity
-            android:name=".widget.RelayWidgetBridgeActivity"
-            android:exported="false"
-            android:excludeFromRecents="true"
-            android:noHistory="true"
-            android:theme="@android:style/Theme.NoDisplay" />
-
         <service
             android:name=".widget.RelayWidgetCommandService"
             android:exported="false"

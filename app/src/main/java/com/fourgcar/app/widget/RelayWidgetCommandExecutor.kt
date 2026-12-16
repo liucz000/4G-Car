@@ -43,7 +43,7 @@ class RelayWidgetCommandExecutor(context: Context) {
         val devId = resolveDeviceId()
         val device = queryDeviceConfigFromApi(devId)
         populateDeviceStatusIfMissing(devId, device)
-        if (!isDeviceOnline(device)) {
+        if (isDeviceOffline(device)) {
             return CommandResult.failure(
                 "设备不在线",
                 RelayWidgetSnapshot(
@@ -383,8 +383,9 @@ class RelayWidgetCommandExecutor(context: Context) {
         }
     }
 
-    private fun isDeviceOnline(device: DeviceInfo?): Boolean {
-        return device?.status == 1
+    private fun isDeviceOffline(device: DeviceInfo?): Boolean {
+        val status = device?.status ?: return false
+        return status != 1
     }
 
     private fun resolveUserCode(): String {

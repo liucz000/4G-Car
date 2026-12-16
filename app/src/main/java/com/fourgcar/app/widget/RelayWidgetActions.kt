@@ -3,7 +3,8 @@ package com.fourgcar.app.widget
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import com.fourgcar.app.MainActivity
+import android.net.Uri
+import android.os.Build
 
 object RelayWidgetActions {
     const val ACTION_WIDGET_PERFORM = "com.fourgcar.app.action.WIDGET_PERFORM"
@@ -13,33 +14,26 @@ object RelayWidgetActions {
     const val ACTION_START = "start"
 
     @JvmStatic
-    fun buildActivityPendingIntent(context: Context, action: String, requestCode: Int): PendingIntent {
-        val intent = Intent(context, RelayWidgetBridgeActivity::class.java)
+    fun buildCommandPendingIntent(context: Context, action: String, requestCode: Int): PendingIntent {
+        val intent = Intent(context, RelayWidgetCommandService::class.java)
+        intent.action = "$ACTION_WIDGET_PERFORM.$action"
+        intent.data = Uri.parse("fourgcar://widget/$action/$requestCode")
         intent.putExtra(EXTRA_WIDGET_ACTION, action)
-        intent.action = "$ACTION_WIDGET_PERFORM.$action.$requestCode"
-        intent.addFlags(
-            Intent.FLAG_ACTIVITY_NEW_TASK or
-                Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                Intent.FLAG_ACTIVITY_NO_ANIMATION
-        )
-        return PendingIntent.getActivity(
-            context,
-            requestCode,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-    }
-
-    @JvmStatic
-    fun buildOpenAppPendingIntent(context: Context, requestCode: Int): PendingIntent {
-        val intent = Intent(context, MainActivity::class.java)
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        return PendingIntent.getActivity(
-            context,
-            requestCode,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            PendingIntent.getForegroundService(
+                context,
+                requestCode,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        } else {
+            PendingIntent.getService(
+                context,
+                requestCode,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
     }
 
     @JvmStatic
