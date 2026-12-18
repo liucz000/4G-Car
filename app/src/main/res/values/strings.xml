@@ -4,9 +4,9 @@
     <string name="title_device_uninitialized">未初始</string>
     <string name="action_refresh_data">刷新数据</string>
     <string name="action_logout">退出账号</string>
-    <string name="label_device_placeholder">设备：未初始</string>
-    <string name="title_device_online">设备：%1$s（在线）</string>
-    <string name="title_device_offline">设备：%1$s（离线）</string>
+    <string name="label_device_placeholder">未初始</string>
+    <string name="title_device_online">%1$s（在线）</string>
+    <string name="title_device_offline">%1$s（离线）</string>
     <string name="label_voltage_placeholder">电压：-</string>
     <string name="channel_1">通道1</string>
     <string name="channel_2">通道2</string>

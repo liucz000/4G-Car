@@ -4,37 +4,20 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- 4G 遥控信号弧 -->
-    <path
-        android:fillColor="@android:color/transparent"
-        android:pathData="M47.87,43.86a8,8 0 0,1 12.26,0 M42.51,39.36a15,15 0 0,1 22.98,0 M37.15,34.86a22,22 0 0,1 33.7,0"
-        android:strokeColor="#3EE6C4"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:strokeWidth="3.2" />
-    <!-- 车身 -->
-    <path
-        android:fillColor="#F4FAFF"
-        android:pathData="M39,64L42.5,54.5Q43.5,50 47.5,50H60.5Q64.5,50 65.5,54.5L69,64Z" />
-    <path
-        android:fillColor="#F4FAFF"
-        android:pathData="M35,61H73Q79,61 79,67V69Q79,79 69,79H39Q29,79 29,69V67Q29,61 35,61Z" />
-    <!-- 前挡风玻璃 -->
-    <path
-        android:fillColor="#0B2233"
-        android:pathData="M44.5,62L47.2,55.5Q48,53.5 50,53.5H58Q60,53.5 60.8,55.5L63.5,62Z" />
-    <!-- 贯穿灯带 -->
-    <path
-        android:fillColor="@android:color/transparent"
-        android:pathData="M35,68.5H73"
-        android:strokeColor="#3EE6C4"
-        android:strokeLineCap="round"
-        android:strokeWidth="3.2" />
-    <!-- 下格栅 -->
-    <path
-        android:fillColor="@android:color/transparent"
-        android:pathData="M43,74H65"
-        android:strokeColor="#0B2233"
-        android:strokeLineCap="round"
-        android:strokeWidth="2.6" />
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.92"
+        android:scaleY="0.92">
+        <!-- 车身侧面剪影，evenOdd 镂空车窗与轮拱 -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M25,47H83A8,8 0 0 1 91,55V60A8,8 0 0 1 83,68H25A8,8 0 0 1 17,60V55A8,8 0 0 1 25,47Z M34.78,47A20,18 0 0 1 73.22,47Z M42.6,40.5H47.9A2.6,2.6 0 0 1 50.5,43.1V45.2A2.6,2.6 0 0 1 47.9,47.8H42.6A2.6,2.6 0 0 1 40,45.2V43.1A2.6,2.6 0 0 1 42.6,40.5Z M58.1,40.5H65.9A2.6,2.6 0 0 1 68.5,43.1V45.2A2.6,2.6 0 0 1 65.9,47.8H58.1A2.6,2.6 0 0 1 55.5,45.2V43.1A2.6,2.6 0 0 1 58.1,40.5Z M35.5,57A11,11 0 1 1 35.5,79A11,11 0 1 1 35.5,57Z M72.5,57A11,11 0 1 1 72.5,79A11,11 0 1 1 72.5,57Z" />
+        <!-- 车轮 -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M35.5,61.6A7,7 0 1 1 35.5,75.6A7,7 0 1 1 35.5,61.6Z M35.5,66.2A2.4,2.4 0 1 1 35.5,71A2.4,2.4 0 1 1 35.5,66.2Z M72.5,61.6A7,7 0 1 1 72.5,75.6A7,7 0 1 1 72.5,61.6Z M72.5,66.2A2.4,2.4 0 1 1 72.5,71A2.4,2.4 0 1 1 72.5,66.2Z" />
+    </group>
 </vector>
