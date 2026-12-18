@@ -905,7 +905,7 @@ class RelaySettingsActivity : AppCompatActivity() {
                     VendorConfig.DEFAULT_SID,
                     userCode,
                     topic,
-                    emptySet(),
+                    mutableSetOf(),
                     mutableListOf(),
                     null
                 )

@@ -4,12 +4,12 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 
 /**
- * 按 lida 首页（pagesA/device/dev-car.vue）的规则，把 scnConf 里的启动/熄火步骤拼装成
+ * 按 lida 首页（pagesA/device/dev-car.vue）的规则，把 scnConf 里的步骤拼装成
  * /scn/handle 需要的 va13 场景数组：每项为 [通道, 通断, 开始时间, 结束时间]，时间单位为 100ms。
  */
 object SceneCommandBuilder {
 
-    class SceneCommand(val va13: String, val count: Int)
+    class SceneCommand(val va13: String, val count: Int? = null)
 
     fun buildEngineScene(root: JsonObject): SceneCommand? {
         val startArray = root.get("qidongList")?.takeIf { it.isJsonArray }?.asJsonArray
@@ -24,6 +24,41 @@ object SceneCommandBuilder {
         if (stopArray != null) {
             appendSteps(entries, stopArray)
         }
+        return SceneCommand(toJson(entries), count)
+    }
+
+    /**
+     * 原 APK 锁车/解锁流程：
+     * - 解锁：先给钥匙通道通电（[2,1,0,0]），再触发解锁通道 [0,1,2,10*open.val0]
+     * - 锁车：先触发锁车通道 [1,1,0,10*close.val0]，val0+3 秒后给钥匙通道断电 [2,0,0,10*(close.val0+3)]
+     */
+    fun buildLockScene(
+        root: JsonObject?,
+        unlock: Boolean,
+        unlockChannelType: Int,
+        lockChannelType: Int,
+        powerChannelType: Int
+    ): SceneCommand {
+        val section = root?.getAsJsonObject(if (unlock) "open" else "close")
+        val rawVal0 = try {
+            section?.get("val0")?.takeIf { !it.isJsonNull }?.asFloat
+        } catch (ignored: Exception) {
+            null
+        }
+        val val0 = if (rawVal0 != null && rawVal0 > 0f) rawVal0 else DEFAULT_LOCK_PULSE_SECONDS
+        val pulseEnd = (val0 * 10f).toInt()
+        val entries = ArrayList<List<Int>>()
+        if (unlock) {
+            entries.add(listOf(powerChannelType, 1, 0, 0))
+            entries.add(listOf(unlockChannelType, 1, 2, pulseEnd))
+        } else {
+            entries.add(listOf(lockChannelType, 1, 0, pulseEnd))
+            entries.add(listOf(powerChannelType, 0, 0, ((val0 + POWER_CUT_DELAY_SECONDS) * 10f).toInt()))
+        }
+        return SceneCommand(toJson(entries))
+    }
+
+    private fun toJson(entries: List<List<Int>>): String {
         val array = JsonArray()
         for (entry in entries) {
             val item = JsonArray()
@@ -32,7 +67,7 @@ object SceneCommandBuilder {
             }
             array.add(item)
         }
-        return SceneCommand(array.toString(), count)
+        return array.toString()
     }
 
     private fun appendSteps(target: MutableList<List<Int>>, steps: JsonArray) {
@@ -77,4 +112,7 @@ object SceneCommandBuilder {
             }
         }
     }
+
+    private const val DEFAULT_LOCK_PULSE_SECONDS = 0.8f
+    private const val POWER_CUT_DELAY_SECONDS = 3f
 }

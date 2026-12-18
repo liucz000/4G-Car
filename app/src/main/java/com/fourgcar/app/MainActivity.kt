@@ -53,6 +53,7 @@ import com.fourgcar.app.mqtt.RelayController
 import com.fourgcar.app.util.RelayRuntimeFactory
 import com.fourgcar.app.util.SceneCommandBuilder
 import com.fourgcar.app.util.TokenStore
+import com.fourgcar.app.util.TopicResolver
 import com.fourgcar.app.util.VendorConfig
 import com.fourgcar.app.widget.RelayControlWidgetProvider
 import com.fourgcar.app.widget.RelayWidgetActions
@@ -99,6 +100,7 @@ class MainActivity : AppCompatActivity() {
     private var deviceOfflineDialogShowing = false
     private var centerActionActive = false
     private var centerActionRunning = false
+    private var lockActionRunning = false
     private var primaryLockSelection = PRIMARY_LOCK_SELECTION_NONE
     private var currentDeviceId = ""
     private var currentDeviceName = ""
@@ -839,6 +841,139 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * 原 APK 锁车/解锁流程（/scn/handle）：
+     * 解锁先给钥匙通道通电再触发解锁；锁车先触发锁车再延迟给钥匙通道断电
+     */
+    private fun executeLockScene(unlock: Boolean) {
+        if (lockActionRunning) {
+            return
+        }
+        val root = scnRoot
+        if (root == null) {
+            showToastOnUiThread("请先加载设备配置")
+            return
+        }
+        val code = vehicleCode.trim()
+        if (code.isEmpty()) {
+            showToastOnUiThread("设备缺少 code，无法下发场景")
+            return
+        }
+        val channels = resolveControlChannels()
+        val unlockChannel = channels.unlock ?: resolveChannelByAction("unlock", 0)
+        val lockChannel = channels.lock ?: resolveChannelByAction("lock", 1)
+        val powerChannel = resolvePowerChannel()
+        val command = SceneCommandBuilder.buildLockScene(
+            root,
+            unlock,
+            unlockChannel?.type ?: 0,
+            lockChannel?.type ?: 1,
+            powerChannel?.type ?: 2
+        )
+        val categoryId = if (unlock) "open" else "close"
+        lockActionRunning = true
+        ioExecutor.execute {
+            try {
+                val response = api.sceneHandle(
+                    SceneHandleRequest(
+                        code,
+                        command.va13,
+                        categoryId,
+                        VendorConfig.SHOP_ID,
+                        command.count
+                    )
+                ).execute()
+                val envelope = response.body()
+                if (envelope?.code != "200") {
+                    throw IllegalStateException(
+                        envelope?.msg?.trim()?.takeIf { it.isNotEmpty() } ?: "场景下发失败"
+                    )
+                }
+                runOnUiThread {
+                    val selection =
+                        if (unlock) PRIMARY_LOCK_SELECTION_UNLOCK else PRIMARY_LOCK_SELECTION_LOCK
+                    primaryLockSelection = selection
+                    tokenStore.savePrimaryLockSelection(selection)
+                    applyChannelStateOptimistically(unlock, unlockChannel, lockChannel, powerChannel)
+                    updateVehicleStatusViews(powerChannel)
+                    bindRelayButtons()
+                    refreshWidgetFromState()
+                    showToastOnUiThread(if (unlock) "已解锁" else "已锁车")
+                    lockActionRunning = false
+                }
+                // 与原 APK 一致：解锁 300ms 后、锁车 5s 后查询一次开关状态
+                val refreshDelay = if (unlock) LOCK_UNLOCK_REFRESH_DELAY_MS else LOCK_LOCK_REFRESH_DELAY_MS
+                mainHandler.postDelayed({
+                    ioExecutor.execute {
+                        try {
+                            controller?.requestSwitchSnapshot()
+                            controller?.requestVoltageNow()
+                        } catch (ignored: Exception) {
+                        }
+                        runOnUiThread {
+                            updateVehicleStatusViews(resolvePowerChannel())
+                            bindRelayButtons()
+                        }
+                    }
+                }, refreshDelay)
+            } catch (e: Exception) {
+                val message = formatErrorMessage(e)
+                appendLog((if (unlock) "解锁失败：" else "锁车失败：") + message)
+                runOnUiThread {
+                    lockActionRunning = false
+                    showToastOnUiThread((if (unlock) "解锁失败：" else "锁车失败：") + message)
+                }
+            }
+        }
+    }
+
+    private fun applyChannelStateOptimistically(
+        unlock: Boolean,
+        unlockChannel: RelayChannel?,
+        lockChannel: RelayChannel?,
+        powerChannel: RelayChannel?
+    ) {
+        if (unlock) {
+            unlockChannel?.sta = 1
+            if (lockChannel != null && lockChannel !== unlockChannel) {
+                lockChannel.sta = 0
+            }
+            powerChannel?.sta = 1
+            runtime?.keyPowerState = 1
+        } else {
+            lockChannel?.sta = 1
+            if (unlockChannel != null && unlockChannel !== lockChannel) {
+                unlockChannel.sta = 0
+            }
+        }
+    }
+
+    private fun resolveLockUnlockAction(channel: RelayChannel?, labelIndex: Int): Boolean? {
+        if (labelIndex == PRIMARY_LOCK_SELECTION_UNLOCK) {
+            return true
+        }
+        if (labelIndex == PRIMARY_LOCK_SELECTION_LOCK) {
+            return false
+        }
+        val name = normalizeChannelName(channel?.name)
+        if (name.contains("开锁") ||
+            name.contains("解锁") ||
+            name.contains("开门") ||
+            name.contains("unlock")
+        ) {
+            return true
+        }
+        if (name.contains("关锁") ||
+            name.contains("闭锁") ||
+            name.contains("锁车") ||
+            name.contains("上锁") ||
+            (name.contains("lock") && !name.contains("unlock"))
+        ) {
+            return false
+        }
+        return null
+    }
+
     private fun handleCenterActionFailure(prefix: String, e: Exception) {
         val message = formatErrorMessage(e)
         appendLog(prefix + "：" + message)
@@ -1041,7 +1176,12 @@ class MainActivity : AppCompatActivity() {
             button.setOnClickListener { showToastOnUiThread("未配置" + title + "通道，长按可选择功能") }
             return
         }
-        bindButton(button, channel, channel.type)
+        val labelIndex = when (binding) {
+            FUNCTION_UNLOCK -> PRIMARY_LOCK_SELECTION_UNLOCK
+            FUNCTION_LOCK -> PRIMARY_LOCK_SELECTION_LOCK
+            else -> channel.type
+        }
+        bindButton(button, channel, labelIndex)
         button.text = title
     }
 
@@ -1335,6 +1475,10 @@ class MainActivity : AppCompatActivity() {
             if (code.isNotEmpty()) {
                 vehicleCode = code
             }
+            runtime?.let { activeRuntime ->
+                val topicCode = vehicleCode.trim().ifBlank { activeRuntime.deviceCode.orEmpty() }
+                TopicResolver.mergeTpsTopics(activeRuntime, body?.data?.tps, topicCode)
+            }
             val open = root.getAsJsonObject("open")
             val close = root.getAsJsonObject("close")
             val openValue = open?.get("val1")?.takeIf { !it.isJsonNull }?.asFloat
@@ -1506,13 +1650,39 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateVehicleStatusViews(powerChannel: RelayChannel?) {
-        val unlocked = primaryLockSelection == PRIMARY_LOCK_SELECTION_UNLOCK
+        val channelLocked = resolveChannelLockedState()
+        if (channelLocked != null) {
+            val selection =
+                if (channelLocked) PRIMARY_LOCK_SELECTION_LOCK else PRIMARY_LOCK_SELECTION_UNLOCK
+            if (primaryLockSelection != selection) {
+                primaryLockSelection = selection
+                tokenStore.savePrimaryLockSelection(selection)
+            }
+        }
+        val unlocked = channelLocked?.let { !it }
+            ?: (primaryLockSelection == PRIMARY_LOCK_SELECTION_UNLOCK)
         tvDoorLockStatus.text = if (unlocked) "已解锁" else "已上锁"
         tvDoorLockStatus.setTextColor(if (unlocked) COLOR_STATUS_ON else COLOR_STATUS_OFF)
 
         val powered = resolveVehiclePowerStatusText(powerChannel) == "开启"
         tvPowerStatus.text = if (powered) "已通电" else "未通电"
         tvPowerStatus.setTextColor(if (powered) COLOR_STATUS_ON else COLOR_STATUS_OFF)
+    }
+
+    private fun resolveChannelLockedState(): Boolean? {
+        if (runtime == null) {
+            return null
+        }
+        val channels = resolveControlChannels()
+        val unlockChannel = channels.unlock
+        val lockChannel = channels.lock
+        val unlockOn = unlockChannel != null && unlockChannel.sta == 1
+        val lockOn = lockChannel != null && lockChannel.sta == 1
+        return when {
+            lockOn && !unlockOn -> true
+            unlockOn && !lockOn -> false
+            else -> null
+        }
     }
 
     private fun resolveDoorLockStatusText(): String {
@@ -1585,6 +1755,11 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
+        val lockAction = resolveLockUnlockAction(targetChannel, target.labelIndex)
+        if (lockAction != null) {
+            executeLockScene(lockAction)
+            return
+        }
         applyPrimaryLockSelection(target.labelIndex)
         val expectedState = resolveExpectedStateForTap(targetChannel)
         runChannelTask(
@@ -1645,6 +1820,13 @@ class MainActivity : AppCompatActivity() {
         button.text = buildButtonLabel(channel, labelIndex)
         button.isEnabled = true
         styleRelayButton(button, channel, controller != null, labelIndex)
+
+        val lockAction = resolveLockUnlockAction(channel, labelIndex)
+        if (lockAction != null) {
+            button.setOnTouchListener(null)
+            button.setOnClickListener { executeLockScene(lockAction) }
+            return
+        }
 
         val activeController = controller
         if (activeController == null) {
@@ -2440,8 +2622,10 @@ class MainActivity : AppCompatActivity() {
 
         private const val CHANNEL_ACTION_TIMEOUT_MS = 6000L
         private const val REFRESH_RESULT_TIMEOUT_MS = 6000L
-        private const val VOLTAGE_REFRESH_INTERVAL_MS = 30000L
+        private const val VOLTAGE_REFRESH_INTERVAL_MS = 10000L
         private const val SCENE_FEEDBACK_DELAY_MS = 1000L
+        private const val LOCK_UNLOCK_REFRESH_DELAY_MS = 300L
+        private const val LOCK_LOCK_REFRESH_DELAY_MS = 5000L
         private const val PRIMARY_LOCK_SELECTION_NONE = -1
         private const val PRIMARY_LOCK_SELECTION_UNLOCK = 0
         private const val PRIMARY_LOCK_SELECTION_LOCK = 1

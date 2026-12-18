@@ -2,6 +2,8 @@ package com.fourgcar.app.util
 
 import com.fourgcar.app.model.DeviceInfo
 import com.fourgcar.app.model.DeviceTopic
+import com.fourgcar.app.model.RelayRuntime
+import com.fourgcar.app.model.TpsInfo
 
 object TopicResolver {
     @JvmStatic
@@ -28,6 +30,20 @@ object TopicResolver {
         return ResolvedTopics(publish, subs)
     }
 
+    @JvmStatic
+    fun mergeTpsTopics(runtime: RelayRuntime, tps: TpsInfo?, code: String?) {
+        val deviceCode = code?.trim().orEmpty()
+        val topics = runtime.subscribeTopics
+        if (deviceCode.isNotEmpty()) {
+            topics.add("/tpcs/ack/event/0000/" + deviceCode)
+            val sid = tps?.sid?.trim().orEmpty()
+            if (sid.isNotEmpty()) {
+                topics.add("/" + sid + "/tp_event/ack/fd/" + deviceCode)
+            }
+        }
+        tps?.sub?.trim()?.takeIf { it.isNotEmpty() }?.let { topics.add(it) }
+    }
+
     private fun decorate(raw: String?, prdKey: String?, appendCode: Boolean, code: String?): String {
         var out = raw ?: ""
         if (prdKey != null) {
@@ -39,5 +55,5 @@ object TopicResolver {
         return out
     }
 
-    class ResolvedTopics(val publish: String, val subscribe: Set<String>)
+    class ResolvedTopics(val publish: String, val subscribe: MutableSet<String>)
 }

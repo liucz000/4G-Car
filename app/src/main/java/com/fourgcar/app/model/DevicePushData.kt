@@ -7,4 +7,5 @@ class DevicePushData {
     var val0: String? = null
     var io: String? = null
     var sw: String? = null
-}
+    var cat: String? = null
+    var catg: String? = null

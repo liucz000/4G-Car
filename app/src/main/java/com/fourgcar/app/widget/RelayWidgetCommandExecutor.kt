@@ -21,6 +21,7 @@ import com.fourgcar.app.mqtt.RelayController
 import com.fourgcar.app.util.RelayRuntimeFactory
 import com.fourgcar.app.util.SceneCommandBuilder
 import com.fourgcar.app.util.TokenStore
+import com.fourgcar.app.util.TopicResolver
 import com.fourgcar.app.util.VendorConfig
 import com.google.gson.JsonParser
 import retrofit2.Call
@@ -82,16 +83,12 @@ class RelayWidgetCommandExecutor(context: Context) {
                 RelayWidgetActions.resolveActionLabel(resolvedAction) + "通道未配置",
                 snapshot
             )
-
-        saveLastLockSelection(resolvedAction)
-        val result = executeOverMqtt(runtime, channel, resolvedAction)
-        return result.copy(
-            snapshot = (result.snapshot ?: snapshot).copy(
-                deviceName = snapshot.deviceName,
-                online = true,
-                voltage = runtime.voltageText,
-                message = result.message
-            )
+        return executeLockScene(
+            runtime,
+            snapshot,
+            unlock = RelayWidgetActions.ACTION_UNLOCK == resolvedAction,
+            unlockChannel = channel,
+            deviceCode = device?.code?.trim().orEmpty()
         )
     }
 
@@ -117,6 +114,7 @@ class RelayWidgetCommandExecutor(context: Context) {
         if (code.isEmpty()) {
             return CommandResult.failure("设备缺少 code，无法下发场景", snapshot)
         }
+        TopicResolver.mergeTpsTopics(runtime, payload.tps, code)
 
         val categoryId = if (starting) "qidong" else "xihuo"
         val response = api.sceneHandle(
@@ -162,6 +160,124 @@ class RelayWidgetCommandExecutor(context: Context) {
         } finally {
             mqtt.disconnect()
         }
+    }
+
+    @Throws(Exception::class)
+    private fun executeLockScene(
+        runtime: RelayRuntime,
+        snapshot: RelayWidgetSnapshot,
+        unlock: Boolean,
+        unlockChannel: RelayChannel,
+        deviceCode: String
+    ): CommandResult {
+        val devId = tokenStore.loadSavedDeviceId().trim()
+        if (devId.isEmpty()) {
+            return CommandResult.failure("未绑定设备", snapshot)
+        }
+        val payload = api.getConfScn(ConfScnQuery(devId, VendorConfig.SHOP_ID)).execute().body()?.data
+        val scnConf = payload?.scnConf ?: return CommandResult.failure("读取设备配置失败", snapshot)
+        val root = JsonParser.parseString(scnConf)
+            .takeIf { it.isJsonObject }?.asJsonObject
+            ?: return CommandResult.failure("读取设备配置失败", snapshot)
+        val code = deviceCode.trim().ifBlank { payload.dev?.code?.trim().orEmpty() }
+        if (code.isEmpty()) {
+            return CommandResult.failure("设备缺少 code，无法下发场景", snapshot)
+        }
+        TopicResolver.mergeTpsTopics(runtime, payload.tps, code)
+
+        val lockChannel = resolveLockChannel(runtime.channels)
+        val action = if (unlock) RelayWidgetActions.ACTION_UNLOCK else RelayWidgetActions.ACTION_LOCK
+        val resolvedUnlockChannel = if (unlock) unlockChannel else (resolveUnlockChannel(runtime.channels) ?: unlockChannel)
+        val resolvedLockChannel = lockChannel ?: resolveActionChannel(runtime.channels, action)
+        val powerChannel = resolvePowerChannel(runtime.channels)
+        val command = SceneCommandBuilder.buildLockScene(
+            root,
+            unlock,
+            resolvedUnlockChannel?.type ?: 0,
+            resolvedLockChannel?.type ?: 1,
+            powerChannel?.type ?: 2
+        )
+        val categoryId = if (unlock) "open" else "close"
+        val response = api.sceneHandle(
+            SceneHandleRequest(code, command.va13, categoryId, VendorConfig.SHOP_ID, command.count)
+        ).execute()
+        val envelope = response.body()
+        if (envelope?.code != "200") {
+            return CommandResult.failure(
+                envelope?.msg?.trim()?.takeIf { it.isNotEmpty() } ?: "场景下发失败",
+                snapshot
+            )
+        }
+
+        tokenStore.savePrimaryLockSelection(if (unlock) 0 else 1)
+        if (unlock) {
+            resolvedUnlockChannel?.sta = 1
+            if (resolvedLockChannel != null && resolvedLockChannel !== resolvedUnlockChannel) {
+                resolvedLockChannel.sta = 0
+            }
+            powerChannel?.sta = 1
+            runtime.keyPowerState = 1
+            tokenStore.saveVehiclePowerState(true)
+        } else {
+            resolvedLockChannel?.sta = 1
+            if (resolvedUnlockChannel != null && resolvedUnlockChannel !== resolvedLockChannel) {
+                resolvedUnlockChannel.sta = 0
+            }
+        }
+
+        val mqtt = MqttManager(
+            VendorConfig.MQTT_URL,
+            VendorConfig.MQTT_USERNAME,
+            VendorConfig.MQTT_PASSWORD
+        )
+        val controller = RelayController(mqtt, runtime, null)
+        try {
+            mqtt.connect { _, incoming -> controller.applyIncoming(incoming) }
+            mqtt.subscribe(runtime.subscribeTopics)
+            Thread.sleep(MQTT_SETTLE_DELAY_MS)
+            if (!unlock) {
+                Thread.sleep(LOCK_POWER_CUT_WAIT_MS)
+            }
+            controller.requestSwitchSnapshot()
+            controller.requestVoltageNow()
+            Thread.sleep(ACTION_SETTLE_DELAY_MS)
+            return CommandResult.success(
+                if (unlock) "已解锁" else "已锁车",
+                snapshot.copy(
+                    locked = !unlock,
+                    voltage = runtime.voltageText
+                )
+            )
+        } finally {
+            mqtt.disconnect()
+        }
+    }
+
+    private fun resolveUnlockChannel(channels: List<RelayChannel>): RelayChannel? {
+        return findChannelByAction(channels, RelayWidgetActions.ACTION_UNLOCK)
+            ?: channelAt(channels, 0)
+    }
+
+    private fun resolveLockChannel(channels: List<RelayChannel>): RelayChannel? {
+        return findChannelByAction(channels, RelayWidgetActions.ACTION_LOCK)
+            ?: channelAt(channels, 1)
+    }
+
+    private fun resolvePowerChannel(channels: List<RelayChannel>): RelayChannel? {
+        for (channel in channels) {
+            val name = normalizeChannelName(channel.name)
+            if (name.contains("钥匙") ||
+                name.contains("通电") ||
+                name.contains("供电") ||
+                name.contains("上电") ||
+                name.contains("acc") ||
+                name.contains("电源") ||
+                name.contains("power")
+            ) {
+                return channel
+            }
+        }
+        return channelAt(channels, 2)
     }
 
     private fun resolveLockedState(runtime: RelayRuntime): Boolean? {
@@ -594,6 +710,7 @@ class RelayWidgetCommandExecutor(context: Context) {
         private const val LEGACY_MOMENTARY_PRESS_MS = 200L
         private const val MQTT_SETTLE_DELAY_MS = 600L
         private const val ACTION_SETTLE_DELAY_MS = 1500L
+        private const val LOCK_POWER_CUT_WAIT_MS = 4500L
         private const val HOME_SLOT_UNLOCK = 0
         private const val HOME_SLOT_LOCK = 1
     }

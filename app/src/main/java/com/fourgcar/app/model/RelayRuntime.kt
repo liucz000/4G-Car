@@ -6,7 +6,7 @@ class RelayRuntime(
     val controlSid: String,
     val userCode: String,
     val publishTopic: String,
-    val subscribeTopics: Set<String>,
+    val subscribeTopics: MutableSet<String>,
     val channels: MutableList<RelayChannel>,
     val voltageConfig: VoltageConfig?,
     var interlockDelay: Float? = null,

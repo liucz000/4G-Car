@@ -212,6 +212,22 @@ class RelayController(
             return true
         }
 
+        if (isSceneCategoryFeedback(push)) {
+            return applySceneCategory(push?.data?.catg)
+        }
+
+        if (isDevCarIoFeedback(push)) {
+            if (push?.data?.cat != null) {
+                var changed = applySceneCategoryMask(push?.data?.cat)
+                changed = applyKeyPowerBit(push?.data?.io) || changed
+                changed = applySwitchInputs(push?.data?.sw) || changed
+                return changed
+            }
+            val changedIo = applyIoSnapshot(push?.data?.io)
+            val changedSwitch = applySwitchInputs(push?.data?.sw)
+            return changedIo || changedSwitch
+        }
+
         if (isIoSnapshotFeedback(push)) {
             val changedIo = applyIoSnapshot(push?.data?.io)
             val changedSwitch = applySwitchInputs(push?.data?.sw)
@@ -230,7 +246,9 @@ class RelayController(
         return isVoltageFeedback(push) ||
             isChannelSwitchFeedback(push) ||
             isInterlockFeedback(push) ||
+            isSceneCategoryFeedback(push) ||
             isChannelSnapshotFeedback(push) ||
+            isDevCarIoFeedback(push) ||
             isIoSnapshotFeedback(push) ||
             isSwitchInputFeedback(push) ||
             isAnyChannelOperationFeedback(push)
@@ -248,6 +266,25 @@ class RelayController(
             val count = minOf(lu.size, runtime.channels.size)
             for (i in 0 until count) {
                 types.add(i)
+            }
+            return types
+        }
+        if (isSceneCategoryFeedback(push)) {
+            val types = HashSet<Int>()
+            resolveUnlockChannel()?.let { types.add(it.type) }
+            resolveLockChannel()?.let { types.add(it.type) }
+            return types
+        }
+        if (isDevCarIoFeedback(push)) {
+            val types = HashSet<Int>()
+            resolveUnlockChannel()?.let { types.add(it.type) }
+            resolveLockChannel()?.let { types.add(it.type) }
+            val io = push?.data?.io
+            if (io != null && io.length > KEY_POWER_CHANNEL_TYPE) {
+                types.add(KEY_POWER_CHANNEL_TYPE)
+            }
+            if (isSwitchInputFeedback(push)) {
+                types.add(KEY_POWER_CHANNEL_TYPE)
             }
             return types
         }
@@ -311,10 +348,18 @@ class RelayController(
         return push?.lu != null
     }
 
+    private fun isSceneCategoryFeedback(push: DevicePush?): Boolean {
+        val catg = push?.data?.catg
+        return push?.data?.op == 51 && !catg.isNullOrBlank()
+    }
+
+    private fun isDevCarIoFeedback(push: DevicePush?): Boolean {
+        return push?.data?.op == 102 &&
+            (push?.data?.cat != null || push?.data?.io != null || push?.data?.sw != null)
+    }
+
     private fun isIoSnapshotFeedback(push: DevicePush?): Boolean {
-        return push?.data?.op != null &&
-            push?.data?.io != null &&
-            (push?.data?.op == 101 || push?.data?.op == 102)
+        return push?.data?.op == 101 && push?.data?.io != null
     }
 
     private fun isSwitchInputFeedback(push: DevicePush?): Boolean {
@@ -345,6 +390,114 @@ class RelayController(
             }
         }
         return changed
+    }
+
+    /**
+     * op=51 catg=open/close：原 APK 首页的场景状态回传，用于在 lida App 操作后立即同步锁车/解锁状态
+     */
+    private fun applySceneCategory(catg: String?): Boolean {
+        return when (catg?.trim()?.lowercase(java.util.Locale.ROOT)) {
+            "open", "unlock" -> setLockStates(true)
+            "close", "lock" -> setLockStates(false)
+            else -> false
+        }
+    }
+
+    /**
+     * op=102 的 cat 字段：第 1 位开锁、第 2 位关锁（第 8 位洗车）
+     */
+    private fun applySceneCategoryMask(cat: String?): Boolean {
+        if (cat == null || cat.isEmpty()) {
+            return false
+        }
+        val unlockBit = cat.getOrNull(0)
+        val lockBit = cat.getOrNull(1)
+        return when {
+            unlockBit == '1' && (lockBit == null || lockBit == '0') -> setLockStates(true)
+            lockBit == '1' && (unlockBit == null || unlockBit == '0') -> setLockStates(false)
+            else -> false
+        }
+    }
+
+    private fun applyKeyPowerBit(io: String?): Boolean {
+        if (io == null || io.length <= KEY_POWER_CHANNEL_TYPE) {
+            return false
+        }
+        val value = io[KEY_POWER_CHANNEL_TYPE]
+        if (value != '0' && value != '1') {
+            return false
+        }
+        return applyKeyPowerState(if (value == '1') 1 else 0)
+    }
+
+    private fun applyKeyPowerState(nextState: Int): Boolean {
+        var changed = runtime.keyPowerState != nextState
+        runtime.keyPowerState = nextState
+        if (KEY_POWER_CHANNEL_TYPE in runtime.channels.indices) {
+            val channel = runtime.channels[KEY_POWER_CHANNEL_TYPE]
+            if (channel.sta != nextState) {
+                channel.sta = nextState
+                changed = true
+            }
+        }
+        return changed
+    }
+
+    private fun setLockStates(unlocked: Boolean): Boolean {
+        var changed = false
+        val unlockChannel = resolveUnlockChannel()
+        val lockChannel = resolveLockChannel()
+        if (unlockChannel != null) {
+            val next = if (unlocked) 1 else 0
+            if (unlockChannel.sta != next) {
+                unlockChannel.sta = next
+                changed = true
+            }
+        }
+        if (lockChannel != null) {
+            val next = if (unlocked) 0 else 1
+            if (lockChannel.sta != next) {
+                lockChannel.sta = next
+                changed = true
+            }
+        }
+        return changed
+    }
+
+    private fun resolveUnlockChannel(): RelayChannel? {
+        return runtime.channels.firstOrNull { matchesChannelAction(it.name, "unlock") }
+            ?: runtime.channels.getOrNull(0)
+    }
+
+    private fun resolveLockChannel(): RelayChannel? {
+        return runtime.channels.firstOrNull { matchesChannelAction(it.name, "lock") }
+            ?: runtime.channels.getOrNull(1)
+    }
+
+    private fun matchesChannelAction(rawName: String?, action: String): Boolean {
+        val name = normalizeChannelName(rawName)
+        if (action == "unlock") {
+            return name.contains("开锁") ||
+                name.contains("解锁") ||
+                name.contains("开门") ||
+                name.contains("unlock")
+        }
+        return name.contains("关锁") ||
+            name.contains("闭锁") ||
+            name.contains("锁车") ||
+            name.contains("上锁") ||
+            (name.contains("lock") && !name.contains("unlock"))
+    }
+
+    private fun normalizeChannelName(value: String?): String {
+        return value?.trim()?.lowercase(java.util.Locale.ROOT)
+            ?.replace(" ", "")
+            ?.replace("-", "")
+            ?.replace("_", "")
+            ?.replace("/", "")
+            ?.replace(".", "")
+            ?.replace("·", "")
+            .orEmpty()
     }
 
     private fun applyIoSnapshot(io: String?): Boolean {

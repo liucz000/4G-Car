@@ -8,6 +8,8 @@ class ConfScnPayload {
 
 class TpsInfo {
     var pub: String? = null
+    var sub: String? = null
+    var sid: String? = null
 }
 
 class ConfScnQuery(
@@ -20,5 +22,5 @@ class SceneHandleRequest(
     var va13: String? = null,
     var categoryId: String? = null,
     var shopId: String? = null,
-    var count: Int = 0
+    var count: Int? = null
 )
