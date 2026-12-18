@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 4G 遥控信号弧 -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M47.87,43.86a8,8 0 0,1 12.26,0 M42.51,39.36a15,15 0 0,1 22.98,0 M37.15,34.86a22,22 0 0,1 33.7,0"
+        android:strokeColor="#3EE6C4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="3.2" />
+    <!-- 车身 -->
+    <path
+        android:fillColor="#F4FAFF"
+        android:pathData="M39,64L42.5,54.5Q43.5,50 47.5,50H60.5Q64.5,50 65.5,54.5L69,64Z" />
+    <path
+        android:fillColor="#F4FAFF"
+        android:pathData="M35,61H73Q79,61 79,67V69Q79,79 69,79H39Q29,79 29,69V67Q29,61 35,61Z" />
+    <!-- 前挡风玻璃 -->
+    <path
+        android:fillColor="#0B2233"
+        android:pathData="M44.5,62L47.2,55.5Q48,53.5 50,53.5H58Q60,53.5 60.8,55.5L63.5,62Z" />
+    <!-- 贯穿灯带 -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M35,68.5H73"
+        android:strokeColor="#3EE6C4"
+        android:strokeLineCap="round"
+        android:strokeWidth="3.2" />
+    <!-- 下格栅 -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M43,74H65"
+        android:strokeColor="#0B2233"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.6" />
+</vector>

@@ -3,7 +3,7 @@
     android:description="@string/widget_relay_description"
     android:initialLayout="@layout/widget_relay_control"
     android:previewLayout="@layout/widget_relay_control"
-    android:previewImage="@drawable/ic_launcher"
+    android:previewImage="@mipmap/ic_launcher"
     android:minWidth="110dp"
     android:minHeight="110dp"
     android:minResizeWidth="110dp"

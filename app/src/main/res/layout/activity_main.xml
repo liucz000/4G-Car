@@ -306,6 +306,9 @@
                 android:textSize="14sp"
                 app:backgroundTint="@color/control_surface"
                 app:cornerRadius="24dp"
+                app:iconGravity="textStart"
+                app:iconPadding="8dp"
+                app:iconSize="20dp"
                 app:rippleColor="@color/control_stroke"
                 app:strokeWidth="0dp" />
 
@@ -315,12 +318,16 @@
                 android:layout_height="54dp"
                 android:layout_marginTop="10dp"
                 android:elevation="1dp"
+                android:gravity="center"
                 android:text="洗车模式"
                 android:textAllCaps="false"
                 android:textColor="@color/control_icon"
                 android:textSize="14sp"
                 app:backgroundTint="@color/control_surface"
                 app:cornerRadius="24dp"
+                app:iconGravity="textStart"
+                app:iconPadding="8dp"
+                app:iconSize="20dp"
                 app:rippleColor="@color/control_stroke"
                 app:strokeWidth="0dp" />
 

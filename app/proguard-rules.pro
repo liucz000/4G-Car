@@ -25,4 +25,5 @@
 -keepattributes RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations,AnnotationDefault
 -keep class com.fourgcar.app.model.** { *; }
 -keep interface com.fourgcar.app.api.RelayApiService { *; }
--keep class org.eclipse.paho.client.mqttv3.logging.** { *; }
+-keep class org.eclipse.paho.client.mqttv3.** { *; }
+-dontwarn org.eclipse.paho.**

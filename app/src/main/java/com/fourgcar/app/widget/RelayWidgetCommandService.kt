@@ -68,7 +68,7 @@ class RelayWidgetCommandService : Service() {
 
     private fun buildNotification(text: String): Notification {
         return NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_car)
             .setContentTitle(getString(R.string.app_name))
             .setContentText(text)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)

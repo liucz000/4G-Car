@@ -29,6 +29,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
+import androidx.core.content.ContextCompat
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -1113,7 +1114,7 @@ class MainActivity : AppCompatActivity() {
         bindHomeButton(relayButtons[4], 4, channels.power)
         bindHomeButton(relayButtons[5], 5, channels.ignition)
         bindCustomButton(relayButtons[6], 6)
-        bindWashButton(btnWash)
+        bindCustomButton(btnWash, WASH_BINDING_SLOT, defaultWash = true)
         updateVehicleStatusViews(resolvePowerChannel())
         pushWidgetSnapshot(channels.unlock, channels.lock)
     }
@@ -1148,13 +1149,18 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    private fun bindCustomButton(button: Button, slot: Int) {
+    private fun bindCustomButton(button: Button, slot: Int, defaultWash: Boolean = false) {
         val binding = homeButtonBindings[slot]
         when {
             binding == null -> {
+                if (defaultWash) {
+                    bindWashButton(button)
+                    return
+                }
                 button.visibility = View.VISIBLE
                 button.text = "长按选择功能"
                 button.isEnabled = true
+                applyButtonIcon(button, 0)
                 styleRelayButton(button, null, false, slot)
                 button.setOnTouchListener(null)
                 button.setOnClickListener { showToastOnUiThread("请长按选择功能") }
@@ -1198,6 +1204,7 @@ class MainActivity : AppCompatActivity() {
         button.visibility = View.VISIBLE
         button.text = title
         button.isEnabled = true
+        applyButtonIcon(button, R.drawable.ic_action_wash)
         styleRelayButton(button, synthetic, runtime != null, WASH_STYLE_INDEX)
         button.setOnTouchListener(null)
         button.setOnClickListener { executeWashScene() }
@@ -1207,7 +1214,8 @@ class MainActivity : AppCompatActivity() {
         button.visibility = View.VISIBLE
         button.text = functionTitle(if (start) FLOW_START else FLOW_STOP)
         button.isEnabled = true
-        styleRelayButton(button, null, controller != null, if (slot == 6) 2 else slot)
+        applyButtonIcon(button, R.drawable.ic_action_power)
+        styleRelayButton(button, null, controller != null, if (slot >= 6) 2 else slot)
         button.setOnTouchListener(null)
         button.setOnClickListener {
             if (runtime == null) {
@@ -1229,6 +1237,7 @@ class MainActivity : AppCompatActivity() {
             button.visibility = View.VISIBLE
             button.text = title
             button.isEnabled = true
+            applyButtonIcon(button, iconForFunction(binding))
             styleRelayButton(button, null, false, functionStyleIndex(binding))
             button.setOnTouchListener(null)
             button.setOnClickListener { showToastOnUiThread("未配置" + title + "通道，长按可选择功能") }
@@ -1241,6 +1250,7 @@ class MainActivity : AppCompatActivity() {
         }
         bindButton(button, channel, labelIndex)
         button.text = title
+        applyButtonIcon(button, iconForFunction(binding))
     }
 
     private fun functionStyleIndex(binding: Int): Int {
@@ -1278,7 +1288,11 @@ class MainActivity : AppCompatActivity() {
         button.visibility = View.VISIBLE
         button.text = title
         button.isEnabled = true
-        val styleIndex = if (slot == 6) 2 else slot
+        applyButtonIcon(
+            button,
+            if (up) R.drawable.ic_action_window else R.drawable.ic_action_window_down
+        )
+        val styleIndex = if (slot >= 6) 2 else slot
         styleRelayButton(button, synthetic, runtime != null, styleIndex)
         button.setOnTouchListener(null)
         button.setOnClickListener {
@@ -1306,13 +1320,63 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupHomeButtonLongPress() {
         for (slot in HOME_BINDING_SLOTS) {
-            val button = relayButtons.getOrNull(slot) ?: continue
+            val button = if (slot == WASH_BINDING_SLOT) {
+                btnWash
+            } else {
+                relayButtons.getOrNull(slot) ?: continue
+            }
             button.setOnLongClickListener {
                 showFunctionChooser(homeButtonBindings[slot]) { value ->
                     applyHomeButtonBinding(slot, value)
                 }
                 true
             }
+        }
+    }
+
+    private fun applyButtonIcon(button: Button, resId: Int) {
+        if (button !is MaterialButton) {
+            return
+        }
+        button.icon = if (resId == 0) null else ContextCompat.getDrawable(this, resId)
+    }
+
+    private fun iconForFunction(binding: Int): Int {
+        return when (binding) {
+            FUNCTION_UNLOCK -> R.drawable.ic_action_unlock
+            FUNCTION_LOCK -> R.drawable.ic_action_lock
+            FUNCTION_TRUNK -> R.drawable.ic_action_trunk
+            FUNCTION_MULTI -> R.drawable.ic_action_multi
+            FUNCTION_AIRCON -> R.drawable.ic_action_aircon
+            FUNCTION_WASH -> R.drawable.ic_action_wash
+            else -> 0
+        }
+    }
+
+    private fun iconForChannel(channel: RelayChannel?, fallbackIndex: Int): Int {
+        if (channel != null) {
+            when {
+                matchesChannelAction(channel.name, "unlock") -> return R.drawable.ic_action_unlock
+                matchesChannelAction(channel.name, "lock") -> return R.drawable.ic_action_lock
+                matchesChannelAction(channel.name, "window") -> return R.drawable.ic_action_window
+                matchesChannelAction(channel.name, "trunk") -> return R.drawable.ic_action_trunk
+                matchesChannelAction(channel.name, "aircon") -> return R.drawable.ic_action_aircon
+                matchesChannelAction(channel.name, "power") -> return R.drawable.ic_action_power
+                matchesChannelAction(channel.name, "ignition") -> return R.drawable.ic_action_power
+            }
+        }
+        return defaultChannelIcon(fallbackIndex)
+    }
+
+    private fun defaultChannelIcon(index: Int): Int {
+        return when (index) {
+            0 -> R.drawable.ic_action_unlock
+            1 -> R.drawable.ic_action_lock
+            2 -> R.drawable.ic_action_window
+            3 -> R.drawable.ic_action_trunk
+            4, 5 -> R.drawable.ic_action_power
+            6 -> R.drawable.ic_action_aircon
+            else -> 0
         }
     }
 
@@ -1825,10 +1889,12 @@ class MainActivity : AppCompatActivity() {
     ) {
         val actionIndex = if (rawChannelBinding) RAW_CHANNEL_INDEX else labelIndex
         val displayIndex = if (rawChannelBinding) (channel?.type ?: labelIndex) else labelIndex
+        val iconRes = iconForChannel(channel, displayIndex)
         if (channel == null || channel.mode == RelayMode.HIDDEN) {
             button.visibility = if (channel == null) View.VISIBLE else View.GONE
             button.text = buildButtonLabel(null, displayIndex)
             button.isEnabled = true
+            applyButtonIcon(button, iconRes)
             styleRelayButton(button, null, false, actionIndex)
             button.setOnTouchListener(null)
             button.setOnClickListener { showToastOnUiThread("通道未配置，长按可选择功能") }
@@ -1838,6 +1904,7 @@ class MainActivity : AppCompatActivity() {
         button.visibility = View.VISIBLE
         button.text = buildButtonLabel(channel, displayIndex)
         button.isEnabled = true
+        applyButtonIcon(button, iconRes)
         styleRelayButton(button, channel, controller != null, actionIndex)
 
         val lockAction = resolveLockUnlockAction(channel, actionIndex)
@@ -2663,13 +2730,14 @@ class MainActivity : AppCompatActivity() {
         private const val FLOW_START = 3006
         private const val FLOW_STOP = 3007
         private const val FUNCTION_WASH = 3008
+        private const val WASH_BINDING_SLOT = 7
         private val WIDGET_STATE_SYNC_DELAYS_MS = longArrayOf(2500L, 6000L, 12000L, 20000L)
 
         private val FUNCTION_NAME_KEYS = arrayOf(
             "qidong", "xihuo", "open", "close", "back", "duo", "kong", "xiche", "open2", "close2"
         )
 
-        private val HOME_BINDING_SLOTS = intArrayOf(0, 1, 2, 3, 4, 5, 6)
+        private val HOME_BINDING_SLOTS = intArrayOf(0, 1, 2, 3, 4, 5, 6, 7)
 
         private val DEFAULT_CHANNEL_TITLES = arrayOf(
             "开锁", "关锁", "升窗", "尾箱", "通电", "点火", "空调"
