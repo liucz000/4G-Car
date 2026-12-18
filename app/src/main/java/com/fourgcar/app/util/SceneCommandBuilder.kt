@@ -31,6 +31,7 @@ object SceneCommandBuilder {
      * 原 APK 锁车/解锁流程：
      * - 解锁：先给钥匙通道通电（[2,1,0,0]），再触发解锁通道 [0,1,2,10*open.val0]
      * - 锁车：先触发锁车通道 [1,1,0,10*close.val0]，val0+3 秒后给钥匙通道断电 [2,0,0,10*(close.val0+3)]
+     * 配置缺失时返回 null，不做兜底下发。
      */
     fun buildLockScene(
         root: JsonObject?,
@@ -38,24 +39,66 @@ object SceneCommandBuilder {
         unlockChannelType: Int,
         lockChannelType: Int,
         powerChannelType: Int
-    ): SceneCommand {
-        val section = root?.getAsJsonObject(if (unlock) "open" else "close")
-        val rawVal0 = try {
-            section?.get("val0")?.takeIf { !it.isJsonNull }?.asFloat
-        } catch (ignored: Exception) {
-            null
+    ): SceneCommand? {
+        if (root == null) {
+            return null
         }
-        val val0 = if (rawVal0 != null && rawVal0 > 0f) rawVal0 else DEFAULT_LOCK_PULSE_SECONDS
-        val pulseEnd = (val0 * 10f).toInt()
+        val sectionKey = if (unlock) "open" else "close"
+        val section = root.get(sectionKey)?.takeIf { it.isJsonObject }?.asJsonObject ?: return null
+        val val0 = parsePositiveFloat(section.get("val0")) ?: return null
         val entries = ArrayList<List<Int>>()
         if (unlock) {
             entries.add(listOf(powerChannelType, 1, 0, 0))
-            entries.add(listOf(unlockChannelType, 1, 2, pulseEnd))
+            entries.add(listOf(unlockChannelType, 1, 2, (val0 * 10f).toInt()))
         } else {
-            entries.add(listOf(lockChannelType, 1, 0, pulseEnd))
+            entries.add(listOf(lockChannelType, 1, 0, (val0 * 10f).toInt()))
             entries.add(listOf(powerChannelType, 0, 0, ((val0 + POWER_CUT_DELAY_SECONDS) * 10f).toInt()))
         }
         return SceneCommand(toJson(entries))
+    }
+
+    /**
+     * 原 APK 多功能里的开窗/关窗（open2/close2）：
+     * - mod=0：单段 [0/1,1,0,10*val1]
+     * - mod=1：短按两段 [0/1,1,0,10*val0] + [0/1,1,10*(val0+0.8),10*(val0+0.8+val1)]
+     * 必须已配置 open.sta / close.sta，否则返回 null 提示不支持或未设置。
+     */
+    fun buildWindowScene(root: JsonObject?, up: Boolean): SceneCommand? {
+        if (root == null) {
+            return null
+        }
+        val sectionKey = if (up) "open" else "close"
+        val section = root.get(sectionKey)?.takeIf { it.isJsonObject }?.asJsonObject ?: return null
+        val sta = section.get("sta")?.takeIf { it.isJsonArray }?.asJsonArray ?: return null
+        if (sta.size() == 0) {
+            return null
+        }
+        val val1 = parsePositiveFloat(section.get("val1")) ?: return null
+        val mod = try {
+            section.get("mod")?.takeIf { !it.isJsonNull }?.asInt ?: 0
+        } catch (ignored: Exception) {
+            0
+        }
+        val channel = if (up) 0 else 1
+        val entries = ArrayList<List<Int>>()
+        if (mod == 0) {
+            entries.add(listOf(channel, 1, 0, (val1 * 10f).toInt()))
+        } else {
+            val val0 = parsePositiveFloat(section.get("val0")) ?: return null
+            val firstEnd = (val0 * 10f).toInt()
+            val secondStart = ((val0 + WINDOW_TWO_STAGE_GAP_SECONDS) * 10f).toInt()
+            val secondEnd = ((val0 + WINDOW_TWO_STAGE_GAP_SECONDS + val1) * 10f).toInt()
+            entries.add(listOf(channel, 1, 0, firstEnd))
+            entries.add(listOf(channel, 1, secondStart, secondEnd))
+        }
+        return SceneCommand(toJson(entries))
+    }
+
+    /**
+     * 原 APK 洗车模式：categoryId=xiche，va13=[[0,0,0,0]]
+     */
+    fun buildWashScene(): SceneCommand {
+        return SceneCommand("[[0,0,0,0]]")
     }
 
     private fun toJson(entries: List<List<Int>>): String {
@@ -68,6 +111,18 @@ object SceneCommandBuilder {
             array.add(item)
         }
         return array.toString()
+    }
+
+    private fun parsePositiveFloat(element: com.google.gson.JsonElement?): Float? {
+        if (element == null || element.isJsonNull) {
+            return null
+        }
+        return try {
+            val value = element.asFloat
+            if (value > 0f) value else null
+        } catch (ignored: Exception) {
+            null
+        }
     }
 
     private fun appendSteps(target: MutableList<List<Int>>, steps: JsonArray) {
@@ -113,6 +168,6 @@ object SceneCommandBuilder {
         }
     }
 
-    private const val DEFAULT_LOCK_PULSE_SECONDS = 0.8f
     private const val POWER_CUT_DELAY_SECONDS = 3f
+    private const val WINDOW_TWO_STAGE_GAP_SECONDS = 0.8f
 }

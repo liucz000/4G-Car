@@ -65,7 +65,6 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import java.util.HashSet
 import java.util.Locale
-import kotlin.math.max
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -81,6 +80,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvPowerStatus: TextView
     private lateinit var viewStartStopDivider: View
     private lateinit var relayButtons: List<Button>
+    private lateinit var btnWash: Button
 
     private val ioExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -115,13 +115,7 @@ class MainActivity : AppCompatActivity() {
     @Volatile
     private var vehicleCode = ""
     @Volatile
-    private var windowUpSeconds = 3f
-    @Volatile
-    private var windowDownSeconds = 3f
-    @Volatile
     private var functionNames: Map<String, String> = emptyMap()
-    @Volatile
-    private var hiddenFunctionKeys: Set<String> = emptySet()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -146,6 +140,7 @@ class MainActivity : AppCompatActivity() {
             findViewById<Button>(R.id.btnRelay6),
             findViewById<Button>(R.id.btnRelay7)
         )
+        btnWash = findViewById(R.id.btnWash)
 
         tokenStore = TokenStore(applicationContext)
         api = ApiClient.create(tokenStore)
@@ -178,21 +173,18 @@ class MainActivity : AppCompatActivity() {
         for (delay in WIDGET_STATE_SYNC_DELAYS_MS) {
             mainHandler.postDelayed(widgetStateSyncRunnable, delay)
         }
-        mainHandler.removeCallbacks(voltageRefreshRunnable)
-        mainHandler.postDelayed(voltageRefreshRunnable, VOLTAGE_REFRESH_INTERVAL_MS)
     }
 
     override fun onPause() {
         super.onPause()
         mainHandler.removeCallbacks(widgetStateSyncRunnable)
-        mainHandler.removeCallbacks(voltageRefreshRunnable)
     }
 
     private val widgetStateSyncRunnable = Runnable { syncFromSharedState() }
 
-    private fun syncFromSharedState(requestRefresh: Boolean = true) {
+    private fun syncFromSharedState() {
         val selection = sanitizePrimaryLockSelection(tokenStore.loadPrimaryLockSelection())
-        val active = tokenStore.isCenterActionActive()
+        val active = runtime?.engineRunning ?: tokenStore.isCenterActionActive()
         val changed = selection != primaryLockSelection || active != centerActionActive
         primaryLockSelection = selection
         centerActionActive = active
@@ -202,30 +194,6 @@ class MainActivity : AppCompatActivity() {
             if (runtime != null) {
                 bindRelayButtons()
             }
-        }
-        if (runtime != null && requestRefresh) {
-            ioExecutor.execute {
-                try {
-                    controller?.requestSwitchSnapshot()
-                    controller?.requestVoltageNow()
-                } catch (ignored: Exception) {
-                }
-            }
-        }
-    }
-
-    private val voltageRefreshRunnable = object : Runnable {
-        override fun run() {
-            syncFromSharedState(requestRefresh = false)
-            ioExecutor.execute {
-                try {
-                    controller?.requestVoltageNow()
-                    controller?.requestSwitchSnapshot()
-                } catch (e: Exception) {
-                    appendLog("刷新状态失败：" + formatErrorMessage(e))
-                }
-            }
-            mainHandler.postDelayed(this, VOLTAGE_REFRESH_INTERVAL_MS)
         }
     }
 
@@ -709,16 +677,27 @@ class MainActivity : AppCompatActivity() {
         val feedbackReceived = activeController.isStatusFeedback(payload)
         val feedbackChannelTypes = activeController.getFeedbackChannelTypes(payload)
         val changed = activeController.applyIncoming(payload)
-        if (!changed && !feedbackReceived) {
+        val onlineState = runtime?.onlineState
+        val onlineChanged = onlineState != null && currentDeviceStatus != onlineState
+        if (!changed && !feedbackReceived && !onlineChanged) {
             return
         }
 
         val stateChanges: List<ChannelStateChange> =
             if (changed) collectChannelStateChanges(previousStates) else emptyList()
         runOnUiThread {
+            if (onlineChanged) {
+                currentDeviceStatus = onlineState
+                val title = getString(
+                    if (onlineState == 1) R.string.title_device_online else R.string.title_device_offline,
+                    currentDeviceName.trim().ifBlank { "设备" }
+                )
+                updateToolbarTitle(title)
+            }
             if (feedbackChannelTypes.isNotEmpty()) {
                 serverConfirmedChannelTypes.addAll(feedbackChannelTypes)
             }
+            syncCenterStateFromRuntime()
             updateVoltageText()
             bindRelayButtons()
             if (changed) {
@@ -784,94 +763,29 @@ class MainActivity : AppCompatActivity() {
         executeCenterScene(!centerActionActive)
     }
 
-    private fun executeCenterScene(start: Boolean) {
+    private fun requireSceneConfig(): JsonObject? {
         val root = scnRoot
-        if (root == null) {
-            showToastOnUiThread("请先加载设备配置")
-            return
+        if (root == null || root.get("open")?.isJsonObject != true) {
+            showToastOnUiThread("请点击设置")
+            return null
         }
-        val command = SceneCommandBuilder.buildEngineScene(root)
-        if (command == null) {
-            showToastOnUiThread("请先在设备设置中配置启动通道")
-            return
-        }
-        val code = vehicleCode.trim()
-        if (code.isEmpty()) {
-            showToastOnUiThread("设备缺少 code，无法下发场景")
-            return
-        }
-        val categoryId = if (start) "qidong" else "xihuo"
-        setCenterActionRunning(true)
-        ioExecutor.execute {
-            try {
-                val request = SceneHandleRequest(
-                    code,
-                    command.va13,
-                    categoryId,
-                    VendorConfig.SHOP_ID,
-                    command.count
-                )
-                val response = api.sceneHandle(request).execute()
-                val envelope = response.body()
-                if (envelope?.code != "200") {
-                    throw IllegalStateException(envelope?.msg?.trim()?.takeIf { it.isNotEmpty() } ?: "场景下发失败")
-                }
-                runOnUiThread {
-                    centerActionActive = start
-                    if (start) {
-                        applyPrimaryLockSelection(PRIMARY_LOCK_SELECTION_UNLOCK)
-                        tokenStore.saveCenterActionActive(true)
-                        tokenStore.saveVehiclePowerState(true)
-                    } else {
-                        tokenStore.clearCenterActionActive()
-                        tokenStore.saveVehiclePowerState(false)
-                    }
-                    updateVehicleStatusViews(null)
-                    applyCenterActionState()
-                    refreshWidgetFromState()
-                    showToastOnUiThread(if (start) "启动指令已下发" else "熄火指令已下发")
-                    setCenterActionRunning(false)
-                }
-                Thread.sleep(SCENE_FEEDBACK_DELAY_MS)
-                controller?.requestSwitchSnapshot()
-                controller?.requestVoltageNow()
-            } catch (e: Exception) {
-                handleCenterActionFailure(if (start) "启动失败" else "熄火失败", e)
-            }
-        }
+        return root
     }
 
-    /**
-     * 原 APK 锁车/解锁流程（/scn/handle）：
-     * 解锁先给钥匙通道通电再触发解锁；锁车先触发锁车再延迟给钥匙通道断电
-     */
-    private fun executeLockScene(unlock: Boolean) {
-        if (lockActionRunning) {
-            return
-        }
-        val root = scnRoot
-        if (root == null) {
-            showToastOnUiThread("请先加载设备配置")
-            return
-        }
+    private fun sendSceneRequest(
+        categoryId: String,
+        command: SceneCommandBuilder.SceneCommand,
+        successText: String,
+        failurePrefix: String,
+        onSuccess: () -> Unit,
+        onFinally: () -> Unit
+    ) {
         val code = vehicleCode.trim()
         if (code.isEmpty()) {
             showToastOnUiThread("设备缺少 code，无法下发场景")
+            onFinally()
             return
         }
-        val channels = resolveControlChannels()
-        val unlockChannel = channels.unlock ?: resolveChannelByAction("unlock", 0)
-        val lockChannel = channels.lock ?: resolveChannelByAction("lock", 1)
-        val powerChannel = resolvePowerChannel()
-        val command = SceneCommandBuilder.buildLockScene(
-            root,
-            unlock,
-            unlockChannel?.type ?: 0,
-            lockChannel?.type ?: 1,
-            powerChannel?.type ?: 2
-        )
-        val categoryId = if (unlock) "open" else "close"
-        lockActionRunning = true
         ioExecutor.execute {
             try {
                 val response = api.sceneHandle(
@@ -890,41 +804,159 @@ class MainActivity : AppCompatActivity() {
                     )
                 }
                 runOnUiThread {
-                    val selection =
-                        if (unlock) PRIMARY_LOCK_SELECTION_UNLOCK else PRIMARY_LOCK_SELECTION_LOCK
-                    primaryLockSelection = selection
-                    tokenStore.savePrimaryLockSelection(selection)
-                    applyChannelStateOptimistically(unlock, unlockChannel, lockChannel, powerChannel)
-                    updateVehicleStatusViews(powerChannel)
-                    bindRelayButtons()
-                    refreshWidgetFromState()
-                    showToastOnUiThread(if (unlock) "已解锁" else "已锁车")
-                    lockActionRunning = false
+                    onSuccess()
+                    showToastOnUiThread(successText)
+                    onFinally()
                 }
-                // 与原 APK 一致：解锁 300ms 后、锁车 5s 后查询一次开关状态
-                val refreshDelay = if (unlock) LOCK_UNLOCK_REFRESH_DELAY_MS else LOCK_LOCK_REFRESH_DELAY_MS
-                mainHandler.postDelayed({
-                    ioExecutor.execute {
-                        try {
-                            controller?.requestSwitchSnapshot()
-                            controller?.requestVoltageNow()
-                        } catch (ignored: Exception) {
-                        }
-                        runOnUiThread {
-                            updateVehicleStatusViews(resolvePowerChannel())
-                            bindRelayButtons()
-                        }
-                    }
-                }, refreshDelay)
+                scheduleSceneRefresh(categoryId)
             } catch (e: Exception) {
                 val message = formatErrorMessage(e)
-                appendLog((if (unlock) "解锁失败：" else "锁车失败：") + message)
+                appendLog(failurePrefix + "：" + message)
                 runOnUiThread {
-                    lockActionRunning = false
-                    showToastOnUiThread((if (unlock) "解锁失败：" else "锁车失败：") + message)
+                    onFinally()
+                    showToastOnUiThread(failurePrefix + "：" + message)
                 }
             }
         }
+    }
+
+    /**
+     * 与原 APK 一致：操作成功后 300ms 发 initSw（op=10 ctr=2），锁车是 5s 后发。
+     */
+    private fun scheduleSceneRefresh(categoryId: String) {
+        val delay = if (categoryId == "close") LOCK_LOCK_REFRESH_DELAY_MS else SCENE_REFRESH_DELAY_MS
+        mainHandler.postDelayed({
+            ioExecutor.execute {
+                try {
+                    controller?.requestSwitchSnapshot()
+                } catch (ignored: Exception) {
+                }
+                runOnUiThread {
+                    updateVehicleStatusViews(resolvePowerChannel())
+                    bindRelayButtons()
+                }
+            }
+        }, delay)
+    }
+
+    private fun executeCenterScene(start: Boolean) {
+        val root = requireSceneConfig() ?: return
+        val command = SceneCommandBuilder.buildEngineScene(root)
+        if (command == null) {
+            showToastOnUiThread("不支持或未设置")
+            return
+        }
+        val categoryId = if (start) "qidong" else "xihuo"
+        setCenterActionRunning(true)
+        sendSceneRequest(
+            categoryId = categoryId,
+            command = command,
+            successText = if (start) "启动指令已下发" else "熄火指令已下发",
+            failurePrefix = if (start) "启动失败" else "熄火失败",
+            onSuccess = {
+                centerActionActive = start
+                if (start) {
+                    applyPrimaryLockSelection(PRIMARY_LOCK_SELECTION_UNLOCK)
+                    tokenStore.saveCenterActionActive(true)
+                    tokenStore.saveVehiclePowerState(true)
+                } else {
+                    tokenStore.clearCenterActionActive()
+                    tokenStore.saveVehiclePowerState(false)
+                }
+                updateVehicleStatusViews(null)
+                applyCenterActionState()
+                refreshWidgetFromState()
+            },
+            onFinally = { setCenterActionRunning(false) }
+        )
+    }
+
+    /**
+     * 原 APK 锁车/解锁流程（/scn/handle）：
+     * 解锁先给钥匙通道通电再触发解锁；锁车先触发锁车再延迟给钥匙通道断电
+     */
+    private fun executeLockScene(unlock: Boolean) {
+        if (lockActionRunning) {
+            return
+        }
+        val root = requireSceneConfig() ?: return
+        if (!unlock && root.get("close")?.isJsonObject != true) {
+            showToastOnUiThread("请点击设置")
+            return
+        }
+        val channels = resolveControlChannels()
+        val unlockChannel = channels.unlock ?: resolveChannelByAction("unlock", 0)
+        val lockChannel = channels.lock ?: resolveChannelByAction("lock", 1)
+        val powerChannel = resolvePowerChannel()
+        val command = SceneCommandBuilder.buildLockScene(
+            root,
+            unlock,
+            unlockChannel?.type ?: 0,
+            lockChannel?.type ?: 1,
+            powerChannel?.type ?: 2
+        )
+        if (command == null) {
+            showToastOnUiThread("请点击设置")
+            return
+        }
+        val categoryId = if (unlock) "open" else "close"
+        lockActionRunning = true
+        sendSceneRequest(
+            categoryId = categoryId,
+            command = command,
+            successText = if (unlock) "已解锁" else "已锁车",
+            failurePrefix = if (unlock) "解锁失败" else "锁车失败",
+            onSuccess = {
+                val selection =
+                    if (unlock) PRIMARY_LOCK_SELECTION_UNLOCK else PRIMARY_LOCK_SELECTION_LOCK
+                primaryLockSelection = selection
+                tokenStore.savePrimaryLockSelection(selection)
+                applyChannelStateOptimistically(unlock, unlockChannel, lockChannel, powerChannel)
+                updateVehicleStatusViews(powerChannel)
+                bindRelayButtons()
+                refreshWidgetFromState()
+            },
+            onFinally = { lockActionRunning = false }
+        )
+    }
+
+    /**
+     * 升窗/降窗对齐原 APK 多功能里的 open2/close2（va13 场景），配置缺失不下发。
+     */
+    private fun executeWindowScene(up: Boolean) {
+        val root = requireSceneConfig() ?: return
+        val command = SceneCommandBuilder.buildWindowScene(root, up)
+        if (command == null) {
+            showToastOnUiThread("不支持或未设置")
+            return
+        }
+        val categoryId = if (up) "open2" else "close2"
+        val title = windowTitle(if (up) WINDOW_UP else WINDOW_DOWN)
+        sendSceneRequest(
+            categoryId = categoryId,
+            command = command,
+            successText = title + " 已执行",
+            failurePrefix = title + "失败",
+            onSuccess = {},
+            onFinally = {}
+        )
+    }
+
+    /**
+     * 洗车模式对齐原 APK：categoryId=xiche，va13=[[0,0,0,0]]
+     */
+    private fun executeWashScene() {
+        requireSceneConfig() ?: return
+        val command = SceneCommandBuilder.buildWashScene()
+        val title = functionTitle(FUNCTION_WASH)
+        sendSceneRequest(
+            categoryId = "xiche",
+            command = command,
+            successText = title + " 已执行",
+            failurePrefix = title + "失败",
+            onSuccess = {},
+            onFinally = {}
+        )
     }
 
     private fun applyChannelStateOptimistically(
@@ -955,22 +987,6 @@ class MainActivity : AppCompatActivity() {
         if (labelIndex == PRIMARY_LOCK_SELECTION_LOCK) {
             return false
         }
-        val name = normalizeChannelName(channel?.name)
-        if (name.contains("开锁") ||
-            name.contains("解锁") ||
-            name.contains("开门") ||
-            name.contains("unlock")
-        ) {
-            return true
-        }
-        if (name.contains("关锁") ||
-            name.contains("闭锁") ||
-            name.contains("锁车") ||
-            name.contains("上锁") ||
-            (name.contains("lock") && !name.contains("unlock"))
-        ) {
-            return false
-        }
         return null
     }
 
@@ -992,7 +1008,7 @@ class MainActivity : AppCompatActivity() {
     private fun applyCenterActionState() {
         if (centerActionActive) {
             btnStartStop.setBackgroundResource(R.drawable.bg_center_action_active)
-            tvStartStopLabel.text = "熄火"
+            tvStartStopLabel.text = functionTitle(FLOW_STOP)
             tvStartStopSubLabel.text = "STOP"
             tvStartStopLabel.setTextColor(COLOR_CENTER_ACTION_ACTIVE_TEXT)
             tvStartStopSubLabel.setTextColor(COLOR_CENTER_ACTION_ACTIVE_TEXT)
@@ -1001,11 +1017,25 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnStartStop.setBackgroundResource(R.drawable.bg_center_action)
-        tvStartStopLabel.text = "启动"
+        tvStartStopLabel.text = functionTitle(FLOW_START)
         tvStartStopSubLabel.text = "START"
         tvStartStopLabel.setTextColor(COLOR_RELAY_TEXT_MUTED)
         tvStartStopSubLabel.setTextColor(COLOR_RELAY_TEXT_MUTED)
         viewStartStopDivider.setBackgroundColor(COLOR_CENTER_ACTION_DIVIDER)
+    }
+
+    private fun syncCenterStateFromRuntime() {
+        val running = runtime?.engineRunning ?: return
+        if (centerActionActive == running) {
+            return
+        }
+        centerActionActive = running
+        if (running) {
+            tokenStore.saveCenterActionActive(true)
+        } else {
+            tokenStore.clearCenterActionActive()
+        }
+        applyCenterActionState()
     }
 
     private fun styleRelayButton(
@@ -1083,6 +1113,7 @@ class MainActivity : AppCompatActivity() {
         bindHomeButton(relayButtons[4], 4, channels.power)
         bindHomeButton(relayButtons[5], 5, channels.ignition)
         bindCustomButton(relayButtons[6], 6)
+        bindWashButton(btnWash)
         updateVehicleStatusViews(resolvePowerChannel())
         pushWidgetSnapshot(channels.unlock, channels.lock)
     }
@@ -1133,7 +1164,7 @@ class MainActivity : AppCompatActivity() {
             binding == FLOW_START -> bindFlowButton(button, slot, true)
             binding == FLOW_STOP -> bindFlowButton(button, slot, false)
             binding >= FUNCTION_UNLOCK -> bindFunctionButton(button, binding)
-            else -> bindButton(button, channelAt(binding), binding)
+            else -> bindButton(button, channelAt(binding), binding, rawChannelBinding = true, bindingSlot = slot)
         }
     }
 
@@ -1144,9 +1175,32 @@ class MainActivity : AppCompatActivity() {
             binding == WINDOW_DOWN -> bindWindowButton(button, slot, false)
             binding == FLOW_START -> bindFlowButton(button, slot, true)
             binding == FLOW_STOP -> bindFlowButton(button, slot, false)
+            binding == FUNCTION_WASH -> bindWashButton(button)
             binding != null && binding >= FUNCTION_UNLOCK -> bindFunctionButton(button, binding)
-            else -> bindButton(button, fallbackChannel, slot)
+            binding != null && binding < WINDOW_UP ->
+                bindButton(button, channelAt(binding), binding, rawChannelBinding = true, bindingSlot = slot)
+            else -> bindButton(button, fallbackChannel, slot, bindingSlot = slot)
         }
+    }
+
+    private fun bindWashButton(button: Button) {
+        val title = functionTitle(FUNCTION_WASH)
+        val synthetic = RelayChannel(
+            SPECIAL_CHANNEL_TYPE_BASE + 2,
+            title,
+            if (runtime?.washActive == true) 1 else 0,
+            RelayMode.SELF_LOCK,
+            null,
+            null,
+            null,
+            null
+        )
+        button.visibility = View.VISIBLE
+        button.text = title
+        button.isEnabled = true
+        styleRelayButton(button, synthetic, runtime != null, WASH_STYLE_INDEX)
+        button.setOnTouchListener(null)
+        button.setOnClickListener { executeWashScene() }
     }
 
     private fun bindFlowButton(button: Button, slot: Int, start: Boolean) {
@@ -1165,6 +1219,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun bindFunctionButton(button: Button, binding: Int) {
+        if (binding == FUNCTION_WASH) {
+            bindWashButton(button)
+            return
+        }
         val title = functionTitle(binding)
         val channel = resolveFunctionChannel(binding)
         if (channel == null || channel.mode == RelayMode.HIDDEN) {
@@ -1221,43 +1279,19 @@ class MainActivity : AppCompatActivity() {
         button.text = title
         button.isEnabled = true
         val styleIndex = if (slot == 6) 2 else slot
-        styleRelayButton(button, synthetic, controller != null, styleIndex)
+        styleRelayButton(button, synthetic, runtime != null, styleIndex)
         button.setOnTouchListener(null)
         button.setOnClickListener {
-            if (controller == null) {
-                showToastOnUiThread("请先连接 MQTT")
+            if (runtime == null) {
+                showToastOnUiThread("请先加载设备")
             } else {
-                performWindowAction(up)
+                executeWindowScene(up)
             }
         }
     }
 
     private fun windowTitle(value: Int): String {
         return functionTitle(value)
-    }
-
-    private fun performWindowAction(up: Boolean) {
-        val activeController = controller
-        if (activeController == null) {
-            showToastOnUiThread("请先连接 MQTT")
-            return
-        }
-        val targetType = if (up) 0 else 1
-        val channel = runtime?.channels?.firstOrNull { it.type == targetType }
-        if (channel == null || channel.mode == RelayMode.HIDDEN) {
-            showToastOnUiThread("未配置车窗通道")
-            return
-        }
-        val seconds = if (up) windowUpSeconds else windowDownSeconds
-        val title = if (up) "升窗" else "降窗"
-        ioExecutor.execute {
-            try {
-                activeController.pulseChannel(channel, seconds)
-                showToastOnUiThread(title + " 已执行")
-            } catch (e: Exception) {
-                showToastOnUiThread(formatErrorMessage(e))
-            }
-        }
     }
 
     private fun loadHomeButtonBindings() {
@@ -1296,12 +1330,12 @@ class MainActivity : AppCompatActivity() {
             FLOW_START,
             FLOW_STOP,
             FUNCTION_AIRCON,
+            FUNCTION_WASH,
             WINDOW_UP,
             WINDOW_DOWN
         )
-        val visibleOptions = options.filter { !isFunctionHidden(it) }
         val items = ArrayList<String>()
-        for (value in visibleOptions) {
+        for (value in options) {
             items.add(functionItemLabel(functionTitle(value), value, current))
         }
         items.add("其他通道…")
@@ -1311,8 +1345,8 @@ class MainActivity : AppCompatActivity() {
             .setTitle("选择功能")
             .setItems(items.toTypedArray()) { _, which ->
                 when {
-                    which < visibleOptions.size -> onSelected(visibleOptions[which])
-                    which == visibleOptions.size -> showChannelChooser(current, onSelected)
+                    which < options.size -> onSelected(options[which])
+                    which == options.size -> showChannelChooser(current, onSelected)
                     else -> onSelected(null)
                 }
             }
@@ -1362,6 +1396,7 @@ class MainActivity : AppCompatActivity() {
             FUNCTION_TRUNK -> functionName("back", "后背箱")
             FUNCTION_MULTI -> functionName("duo", "多功能")
             FUNCTION_AIRCON -> functionName("kong", "空调")
+            FUNCTION_WASH -> functionName("xiche", "洗车模式")
             else -> "通道" + (value + 1)
         }
     }
@@ -1379,15 +1414,11 @@ class MainActivity : AppCompatActivity() {
             FLOW_START -> "qidong"
             FLOW_STOP -> "xihuo"
             FUNCTION_AIRCON -> "kong"
+            FUNCTION_WASH -> "xiche"
             WINDOW_UP -> "open2"
             WINDOW_DOWN -> "close2"
             else -> null
         }
-    }
-
-    private fun isFunctionHidden(value: Int): Boolean {
-        val key = functionKey(value) ?: return false
-        return hiddenFunctionKeys.contains(key)
     }
 
     private fun applyHomeButtonBinding(slot: Int, value: Int?) {
@@ -1479,37 +1510,17 @@ class MainActivity : AppCompatActivity() {
                 val topicCode = vehicleCode.trim().ifBlank { activeRuntime.deviceCode.orEmpty() }
                 TopicResolver.mergeTpsTopics(activeRuntime, body?.data?.tps, topicCode)
             }
-            val open = root.getAsJsonObject("open")
-            val close = root.getAsJsonObject("close")
-            val openValue = open?.get("val1")?.takeIf { !it.isJsonNull }?.asFloat
-            val closeValue = close?.get("val1")?.takeIf { !it.isJsonNull }?.asFloat
-            if (openValue != null) {
-                windowUpSeconds = max(0.5f, openValue)
-            }
-            if (closeValue != null) {
-                windowDownSeconds = max(0.5f, closeValue)
-            }
             val btns = root.getAsJsonObject("btns")
             if (btns != null) {
                 val names = HashMap<String, String>()
-                val hidden = HashSet<String>()
                 for (key in FUNCTION_NAME_KEYS) {
                     val entry = btns.getAsJsonObject(key) ?: continue
                     val name = entry.get("name")?.takeIf { !it.isJsonNull }?.asString?.trim().orEmpty()
                     if (name.isNotEmpty()) {
                         names[key] = name
                     }
-                    val show = try {
-                        entry.get("show")?.takeIf { !it.isJsonNull }?.asInt ?: 1
-                    } catch (ignored: Exception) {
-                        1
-                    }
-                    if (show == 0) {
-                        hidden.add(key)
-                    }
                 }
                 functionNames = names
-                hiddenFunctionKeys = hidden
             }
         } catch (ignored: Exception) {
         }
@@ -1805,23 +1816,31 @@ class MainActivity : AppCompatActivity() {
         return PRIMARY_LOCK_SELECTION_NONE
     }
 
-    private fun bindButton(button: Button, channel: RelayChannel?, labelIndex: Int) {
+    private fun bindButton(
+        button: Button,
+        channel: RelayChannel?,
+        labelIndex: Int,
+        rawChannelBinding: Boolean = false,
+        bindingSlot: Int = labelIndex
+    ) {
+        val actionIndex = if (rawChannelBinding) RAW_CHANNEL_INDEX else labelIndex
+        val displayIndex = if (rawChannelBinding) (channel?.type ?: labelIndex) else labelIndex
         if (channel == null || channel.mode == RelayMode.HIDDEN) {
             button.visibility = if (channel == null) View.VISIBLE else View.GONE
-            button.text = buildButtonLabel(null, labelIndex)
+            button.text = buildButtonLabel(null, displayIndex)
             button.isEnabled = true
-            styleRelayButton(button, null, false, labelIndex)
+            styleRelayButton(button, null, false, actionIndex)
             button.setOnTouchListener(null)
             button.setOnClickListener { showToastOnUiThread("通道未配置，长按可选择功能") }
             return
         }
 
         button.visibility = View.VISIBLE
-        button.text = buildButtonLabel(channel, labelIndex)
+        button.text = buildButtonLabel(channel, displayIndex)
         button.isEnabled = true
-        styleRelayButton(button, channel, controller != null, labelIndex)
+        styleRelayButton(button, channel, controller != null, actionIndex)
 
-        val lockAction = resolveLockUnlockAction(channel, labelIndex)
+        val lockAction = resolveLockUnlockAction(channel, actionIndex)
         if (lockAction != null) {
             button.setOnTouchListener(null)
             button.setOnClickListener { executeLockScene(lockAction) }
@@ -1838,18 +1857,18 @@ class MainActivity : AppCompatActivity() {
         if (channel.mode == RelayMode.MOMENTARY && runtime?.isMomentaryNewFirmware() == false) {
             button.setOnClickListener(null)
             val longPressRunnable = Runnable {
-                showFunctionChooser(homeButtonBindings[labelIndex]) { value ->
-                    applyHomeButtonBinding(labelIndex, value)
+                showFunctionChooser(homeButtonBindings[bindingSlot]) { value ->
+                    applyHomeButtonBinding(bindingSlot, value)
                 }
             }
             button.setOnTouchListener { _, event ->
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
                         mainHandler.postDelayed(longPressRunnable, HOME_BUTTON_LONG_PRESS_MS)
-                        applyPrimaryLockSelection(labelIndex)
+                        applyPrimaryLockSelection(actionIndex)
                         runChannelTask(
                             channel,
-                            labelIndex,
+                            displayIndex,
                             "通道" + (channel.type + 1) + " 按下",
                             null,
                             "执行"
@@ -1862,7 +1881,7 @@ class MainActivity : AppCompatActivity() {
                         mainHandler.removeCallbacks(longPressRunnable)
                         runChannelTask(
                             channel,
-                            labelIndex,
+                            displayIndex,
                             "通道" + (channel.type + 1) + " 松开",
                             null,
                             "执行"
@@ -1879,11 +1898,11 @@ class MainActivity : AppCompatActivity() {
 
         button.setOnTouchListener(null)
         button.setOnClickListener {
-            applyPrimaryLockSelection(labelIndex)
+            applyPrimaryLockSelection(actionIndex)
             val expectedState = resolveExpectedStateForTap(channel)
             runChannelTask(
                 channel,
-                labelIndex,
+                displayIndex,
                 "操作通道" + (channel.type + 1),
                 expectedState,
                 resolveResultActionText(expectedState)
@@ -2622,13 +2641,12 @@ class MainActivity : AppCompatActivity() {
 
         private const val CHANNEL_ACTION_TIMEOUT_MS = 6000L
         private const val REFRESH_RESULT_TIMEOUT_MS = 6000L
-        private const val VOLTAGE_REFRESH_INTERVAL_MS = 10000L
-        private const val SCENE_FEEDBACK_DELAY_MS = 1000L
-        private const val LOCK_UNLOCK_REFRESH_DELAY_MS = 300L
+        private const val SCENE_REFRESH_DELAY_MS = 300L
         private const val LOCK_LOCK_REFRESH_DELAY_MS = 5000L
         private const val PRIMARY_LOCK_SELECTION_NONE = -1
         private const val PRIMARY_LOCK_SELECTION_UNLOCK = 0
         private const val PRIMARY_LOCK_SELECTION_LOCK = 1
+        private const val RAW_CHANNEL_INDEX = -2
         private const val AIRCON_DISPLAY_STATE_UNKNOWN = -1
         private const val STATE_PENDING_WIDGET_ACTION = "pending_widget_action"
         private const val REQUEST_CHANNEL_SETTINGS = 1001
@@ -2636,6 +2654,7 @@ class MainActivity : AppCompatActivity() {
         private const val WINDOW_UP = 1001
         private const val WINDOW_DOWN = 1002
         private const val SPECIAL_CHANNEL_TYPE_BASE = 2000
+        private const val WASH_STYLE_INDEX = 9
         private const val FUNCTION_UNLOCK = 3001
         private const val FUNCTION_LOCK = 3002
         private const val FUNCTION_TRUNK = 3003
@@ -2643,10 +2662,11 @@ class MainActivity : AppCompatActivity() {
         private const val FUNCTION_AIRCON = 3005
         private const val FLOW_START = 3006
         private const val FLOW_STOP = 3007
+        private const val FUNCTION_WASH = 3008
         private val WIDGET_STATE_SYNC_DELAYS_MS = longArrayOf(2500L, 6000L, 12000L, 20000L)
 
         private val FUNCTION_NAME_KEYS = arrayOf(
-            "qidong", "xihuo", "open", "close", "back", "duo", "kong", "open2", "close2"
+            "qidong", "xihuo", "open", "close", "back", "duo", "kong", "xiche", "open2", "close2"
         )
 
         private val HOME_BINDING_SLOTS = intArrayOf(0, 1, 2, 3, 4, 5, 6)

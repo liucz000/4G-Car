@@ -21,22 +21,20 @@ class RelayController(
 
     private val gson = Gson()
 
+    /**
+     * 与原 APK 首页一致：订阅/连接成功后先发 op=10 ctr=2 (initSw)，
+     * 200ms 后再发固定 op=6 采样配置 (combJson)。
+     */
     @Throws(Exception::class)
     fun initAfterSubscribe() {
-        sendVoltageConfigIfNeeded()
-        requestVoltage()
         requestSwitchSnapshot()
-        Thread.sleep(3000L)
-        requestChannelStatus()
+        Thread.sleep(COMB_CONFIG_DELAY_MS)
+        publishHomeConfig()
     }
 
     @Throws(Exception::class)
     fun queryStatus() {
-        sendVoltageConfigIfNeeded()
-        requestVoltage()
-        requestSwitchSnapshot()
-        Thread.sleep(3000L)
-        requestChannelStatus()
+        initAfterSubscribe()
     }
 
     @Throws(Exception::class)
@@ -161,13 +159,47 @@ class RelayController(
 
     fun applyIncoming(raw: String): Boolean {
         val push = parsePush(raw) ?: return false
+        val onlineChanged = applyOnlineState(push)
+        val changed = applyIncomingPayload(push)
+        return onlineChanged || changed
+    }
+
+    private fun applyOnlineState(push: DevicePush): Boolean {
+        if (push.data != null) {
+            return false
+        }
+        val sta = push.sta ?: return false
+        val nextState = if (sta == 1) 1 else 0
+        if (runtime.onlineState == nextState) {
+            return false
+        }
+        runtime.onlineState = nextState
+        return true
+    }
+
+    private fun applyIncomingPayload(push: DevicePush?): Boolean {
+        if (push == null) {
+            return false
+        }
 
         if (isVoltageFeedback(push)) {
             val data = push.data ?: return false
             runtime.rawVoltageValue = data.val0
+            var changed = false
             val voltageText = VoltageConfig.formatVoltage(data.val0, runtime.voltageConfig)
             if (voltageText != runtime.voltageText) {
                 runtime.voltageText = voltageText
+                changed = true
+            }
+            val rawValue = data.val0?.trim()?.toFloatOrNull()
+            if (rawValue != null && rawValue != 0f) {
+                val running = rawValue >= ENGINE_RUNNING_RAW_THRESHOLD
+                if (runtime.engineRunning != running) {
+                    runtime.engineRunning = running
+                    changed = true
+                }
+            }
+            if (changed) {
                 return true
             }
         }
@@ -213,19 +245,16 @@ class RelayController(
         }
 
         if (isSceneCategoryFeedback(push)) {
-            return applySceneCategory(push?.data?.catg)
+            return applySceneCategory(push?.data?.catg, push?.data?.mod)
         }
 
         if (isDevCarIoFeedback(push)) {
-            if (push?.data?.cat != null) {
-                var changed = applySceneCategoryMask(push?.data?.cat)
+            val cat = push?.data?.cat ?: return false
+            var changed = applySceneCategoryMask(cat)
+            if (cat.isNotEmpty()) {
                 changed = applyKeyPowerBit(push?.data?.io) || changed
-                changed = applySwitchInputs(push?.data?.sw) || changed
-                return changed
             }
-            val changedIo = applyIoSnapshot(push?.data?.io)
-            val changedSwitch = applySwitchInputs(push?.data?.sw)
-            return changedIo || changedSwitch
+            return changed
         }
 
         if (isIoSnapshotFeedback(push)) {
@@ -354,8 +383,7 @@ class RelayController(
     }
 
     private fun isDevCarIoFeedback(push: DevicePush?): Boolean {
-        return push?.data?.op == 102 &&
-            (push?.data?.cat != null || push?.data?.io != null || push?.data?.sw != null)
+        return push?.data?.op == 102 && !push?.data?.cat.isNullOrEmpty()
     }
 
     private fun isIoSnapshotFeedback(push: DevicePush?): Boolean {
@@ -395,28 +423,49 @@ class RelayController(
     /**
      * op=51 catg=open/close：原 APK 首页的场景状态回传，用于在 lida App 操作后立即同步锁车/解锁状态
      */
-    private fun applySceneCategory(catg: String?): Boolean {
+    private fun applySceneCategory(catg: String?, mod: Int?): Boolean {
         return when (catg?.trim()?.lowercase(java.util.Locale.ROOT)) {
             "open", "unlock" -> setLockStates(true)
             "close", "lock" -> setLockStates(false)
+            "xiche" -> applyWashState(mod == 1)
             else -> false
         }
     }
 
     /**
-     * op=102 的 cat 字段：第 1 位开锁、第 2 位关锁（第 8 位洗车）
+     * op=102 的 cat 字段：第 1 位开锁、第 2 位关锁、第 8 位洗车
      */
     private fun applySceneCategoryMask(cat: String?): Boolean {
-        if (cat == null || cat.isEmpty()) {
+        if (cat.isNullOrEmpty()) {
             return false
         }
-        val unlockBit = cat.getOrNull(0)
-        val lockBit = cat.getOrNull(1)
-        return when {
-            unlockBit == '1' && (lockBit == null || lockBit == '0') -> setLockStates(true)
-            lockBit == '1' && (unlockBit == null || unlockBit == '0') -> setLockStates(false)
-            else -> false
+        var changed = false
+        val unlockChannel = resolveUnlockChannel()
+        val lockChannel = resolveLockChannel()
+        if (unlockChannel != null) {
+            val next = if (cat.getOrNull(0) == '1') 1 else 0
+            if (unlockChannel.sta != next) {
+                unlockChannel.sta = next
+                changed = true
+            }
         }
+        if (lockChannel != null) {
+            val next = if (cat.getOrNull(1) == '1') 1 else 0
+            if (lockChannel.sta != next) {
+                lockChannel.sta = next
+                changed = true
+            }
+        }
+        changed = applyWashState(cat.getOrNull(7) == '1') || changed
+        return changed
+    }
+
+    private fun applyWashState(active: Boolean): Boolean {
+        if (runtime.washActive == active) {
+            return false
+        }
+        runtime.washActive = active
+        return true
     }
 
     private fun applyKeyPowerBit(io: String?): Boolean {
@@ -540,29 +589,19 @@ class RelayController(
         return push?.data?.type != null && push?.data?.op != null && push?.data?.ud != null
     }
 
+    /**
+     * 与原 APK 首页 combJson 一致：固定 op=6 采样/上报配置
+     */
     @Throws(Exception::class)
-    private fun sendVoltageConfigIfNeeded() {
-        val config = runtime.voltageConfig ?: return
-
+    private fun publishHomeConfig() {
         val data = JsonObject()
         data.addProperty("op", 6)
-        data.addProperty("freq", config.freq)
-        data.addProperty("val", config.value)
-        data.addProperty("gt", config.gt)
-        data.addProperty("type", config.type)
-        data.addProperty("ud", config.ud)
-        data.addProperty("sav", config.sav)
+        data.addProperty("freq", 4320)
+        data.addProperty("val", 210)
+        data.addProperty("gt", 2)
+        data.addProperty("type", 1)
+        data.addProperty("ud", 2)
         publishManagement(data)
-    }
-
-    @Throws(Exception::class)
-    private fun requestVoltage() {
-        publishManagement(jsonWithData(10, 1))
-    }
-
-    @Throws(Exception::class)
-    fun requestVoltageNow() {
-        requestVoltage()
     }
 
     /**
@@ -571,13 +610,6 @@ class RelayController(
     @Throws(Exception::class)
     fun requestSwitchSnapshot() {
         publishManagement(jsonWithData(10, 2))
-    }
-
-    @Throws(Exception::class)
-    fun requestChannelStatus() {
-        val data = JsonObject()
-        data.addProperty("op", 31)
-        publishManagement(data)
     }
 
     @Throws(Exception::class)
@@ -680,5 +712,7 @@ class RelayController(
 
     companion object {
         private const val KEY_POWER_CHANNEL_TYPE = 2
+        private const val COMB_CONFIG_DELAY_MS = 200L
+        private const val ENGINE_RUNNING_RAW_THRESHOLD = 410f
     }
 }
