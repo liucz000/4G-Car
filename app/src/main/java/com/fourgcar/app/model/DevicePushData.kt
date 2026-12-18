@@ -9,3 +9,4 @@ class DevicePushData {
     var sw: String? = null
     var cat: String? = null
     var catg: String? = null
+}
