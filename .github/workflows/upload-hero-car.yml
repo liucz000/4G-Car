@@ -1,0 +1,43 @@
+name: Upload hero car asset
+
+on:
+  push:
+    branches: [ hero-car-cs55-2019 ]
+
+permissions:
+  contents: write
+
+jobs:
+  replace:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: hero-car-cs55-2019
+
+      - name: Replace hero_car.png
+        run: |
+          python3 -m pip install --quiet pillow
+          curl -sSL -o /tmp/hero_src.png "https://aka.doubaocdn.com/s/tzDHVdbbf3"
+          python3 - <<'PY'
+          from PIL import Image
+          im = Image.open("/tmp/hero_src.png").convert("RGBA")
+          bbox = im.getchannel("A").getbbox()
+          pad = 26
+          l, t, r, b = bbox
+          l = max(0, l - pad); t = max(0, t - pad)
+          r = min(im.width, r + pad); b = min(im.height, b + pad)
+          c = im.crop((l, t, r, b))
+          res = c.resize((1200, round(c.height * 1200 / c.width)), Image.LANCZOS)
+          res.save("app/src/main/res/drawable-nodpi/hero_car.png", optimize=True)
+          PY
+
+      - name: Commit and push
+        run: |
+          git rm -q .github/workflows/upload-hero-car.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/src/main/res/drawable-nodpi/hero_car.png
+          git commit -m "替换主页车模：2019款长安CS55 前45度扁平插画（1200x651）"
+          git push origin HEAD:hero-car-cs55-2019
