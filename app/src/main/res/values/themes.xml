@@ -1,0 +1,31 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+  <style name="Base.AppTheme" parent="Theme.Material3.DayNight.NoActionBar">
+  </style>
+
+  <style name="AppTheme" parent="Base.AppTheme" />
+
+  <style name="ThemeOverlay.RelayDemo.Toolbar" parent="ThemeOverlay.AppCompat.Light">
+    <item name="colorControlNormal">@color/screen_on_surface</item>
+    <item name="android:textColorPrimary">@color/screen_on_surface</item>
+  </style>
+
+  <style name="ThemeOverlay.RelayDemo.ToolbarPopup" parent="ThemeOverlay.AppCompat.Light">
+    <item name="android:colorBackground">#EAF7F8</item>
+    <item name="android:windowBackground">@drawable/bg_toolbar_menu_popup</item>
+    <item name="android:textColorPrimary">@color/screen_on_surface</item>
+    <item name="android:textColorSecondary">@color/control_text_primary</item>
+    <item name="colorControlNormal">@color/screen_on_surface</item>
+    <item name="actionOverflowMenuStyle">@style/Widget.RelayDemo.OverflowMenu</item>
+    <item name="android:dropDownListViewStyle">@style/Widget.RelayDemo.DropDownListView</item>
+  </style>
+
+  <style name="Widget.RelayDemo.OverflowMenu" parent="Widget.AppCompat.PopupMenu.Overflow">
+    <item name="android:popupBackground">@drawable/bg_toolbar_menu_popup</item>
+  </style>
+
+  <style name="Widget.RelayDemo.DropDownListView" parent="Widget.AppCompat.ListView.DropDown">
+    <item name="android:listSelector">@drawable/bg_toolbar_menu_item_selector</item>
+    <item name="android:divider">@android:color/transparent</item>
+    <item name="android:dividerHeight">0dp</item>
+  </style>
+</resources>

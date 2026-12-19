@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="6dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <EditText
+        android:id="@+id/etActionName"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:background="@drawable/dialog_input_underline"
+        android:enabled="false"
+        android:inputType="text"
+        android:maxLines="1"
+        android:paddingStart="2dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="2dp"
+        android:paddingBottom="6dp"
+        android:textColor="#0F172A"
+        android:textSize="13sp" />
+
+    <LinearLayout
+        android:id="@+id/llActionDelay"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:text="延时"
+            android:textColor="#35555E"
+            android:textSize="13sp" />
+
+        <EditText
+            android:id="@+id/etActionDelay"
+            android:layout_width="44dp"
+            android:layout_height="wrap_content"
+            android:background="@drawable/dialog_input_underline"
+            android:gravity="center"
+            android:inputType="numberDecimal"
+            android:maxLength="4"
+            android:maxLines="1"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp"
+            android:textColor="#0F172A"
+            android:textSize="13sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="秒"
+            android:textColor="#35555E"
+            android:textSize="13sp" />
+
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/llActionOfftime"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:text="点动"
+            android:textColor="#35555E"
+            android:textSize="13sp" />
+
+        <EditText
+            android:id="@+id/etActionOfftime"
+            android:layout_width="44dp"
+            android:layout_height="wrap_content"
+            android:background="@drawable/dialog_input_underline"
+            android:gravity="center"
+            android:hint="0"
+            android:inputType="numberDecimal"
+            android:maxLength="4"
+            android:maxLines="1"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp"
+            android:textColor="#0F172A"
+            android:textColorHint="#94A3B8"
+            android:textSize="13sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="秒"
+            android:textColor="#35555E"
+            android:textSize="13sp" />
+
+    </LinearLayout>
+
+    <CheckBox
+        android:id="@+id/cbActionGuan"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:buttonTint="#35555E"
+        android:paddingStart="4dp"
+        android:paddingEnd="0dp"
+        android:text="关"
+        android:textColor="#0F172A"
+        android:textSize="13sp" />
+
+    <TextView
+        android:id="@+id/tvActionRemove"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:paddingStart="10dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="2dp"
+        android:paddingBottom="6dp"
+        android:text="✕"
+        android:textColor="#B91C1C"
+        android:textSize="16sp" />
+
+</LinearLayout>
