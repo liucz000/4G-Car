@@ -565,6 +565,8 @@ class MainActivity : AppCompatActivity() {
         clearPendingWidgetAction()
         resetDeviceSession()
         tokenStore.clearLoginSession()
+        tokenStore.clearCenterActionActive()
+        clearWidgetStateAfterLogout()
         appendLog("已退出账号")
         devicePromptShowing = false
         updateToolbarTitle(getString(R.string.label_device_placeholder))
@@ -574,6 +576,19 @@ class MainActivity : AppCompatActivity() {
             showToastOnUiThread("已退出账号")
             showLoginDialog(true)
         }
+    }
+
+    private fun clearWidgetStateAfterLogout() {
+        RelayControlWidgetProvider.updateAllWidgets(
+            applicationContext,
+            RelayWidgetSnapshot(
+                deviceName = "未绑定设备",
+                online = null,
+                locked = null,
+                voltage = "--",
+                message = ""
+            )
+        )
     }
 
     private fun loadDevice() {
@@ -586,8 +601,23 @@ class MainActivity : AppCompatActivity() {
         if (!isDeviceOnline(device)) {
             resetDeviceSession()
             appendLog("设备离线，已停止后续操作：" + describeDevice(device))
+            val deviceName = resolveDeviceName(device)
+            val locked = when (tokenStore.loadPrimaryLockSelection()) {
+                1 -> true
+                0 -> false
+                else -> null
+            }
+            RelayControlWidgetProvider.updateAllWidgets(
+                applicationContext,
+                RelayWidgetSnapshot(
+                    deviceName = deviceName.trim().ifBlank { "未绑定设备" },
+                    online = false,
+                    locked = locked,
+                    voltage = "--",
+                    message = "设备不在线"
+                )
+            )
             runOnUiThread {
-                val deviceName = resolveDeviceName(device)
                 updateToolbarTitle(getString(R.string.title_device_offline, deviceName))
                 updateVoltageText()
                 bindRelayButtons()

@@ -54,12 +54,25 @@ class RelayWidgetCommandService : Service() {
             statusMessage = actionLabel + "失败：" + formatErrorMessage(e)
             showToast(statusMessage)
         } finally {
-            val previous = RelayWidgetStateStore.load(applicationContext)
-            val updated = (snapshot ?: previous).copy(
-                deviceName = snapshot?.deviceName?.takeIf { it.isNotBlank() && it != "未绑定设备" }
-                    ?: previous.deviceName,
-                message = statusMessage
-            )
+            val tokenStore = com.fourgcar.app.util.TokenStore(applicationContext)
+            val loggedOut = tokenStore.loadToken()?.access_token.isNullOrBlank() &&
+                tokenStore.loadSavedPhone().isBlank()
+            val updated = if (loggedOut) {
+                RelayWidgetSnapshot(
+                    deviceName = "未绑定设备",
+                    online = null,
+                    locked = null,
+                    voltage = "--",
+                    message = statusMessage
+                )
+            } else {
+                val previous = RelayWidgetStateStore.load(applicationContext)
+                (snapshot ?: previous).copy(
+                    deviceName = snapshot?.deviceName?.takeIf { it.isNotBlank() && it != "未绑定设备" }
+                        ?: previous.deviceName,
+                    message = statusMessage
+                )
+            }
             RelayControlWidgetProvider.updateAllWidgets(applicationContext, updated)
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf(startId)

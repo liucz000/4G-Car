@@ -136,6 +136,14 @@ class RelayControlWidgetProvider : AppWidgetProvider() {
                 views.setTextViewText(R.id.widgetStatusText, snapshot.message)
             }
 
+            val openAppIntent = RelayWidgetActions.buildOpenAppPendingIntent(
+                context,
+                appWidgetId * 10 + 4
+            )
+            views.setOnClickPendingIntent(R.id.widgetHeader, openAppIntent)
+            views.setOnClickPendingIntent(R.id.widgetDeviceName, openAppIntent)
+            views.setOnClickPendingIntent(R.id.widgetOnlineText, openAppIntent)
+
             val unlockIntent = RelayWidgetActions.buildCommandPendingIntent(
                 context,
                 RelayWidgetActions.ACTION_UNLOCK,
