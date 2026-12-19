@@ -23,6 +23,8 @@ object TopicResolver {
         val subs = LinkedHashSet<String>()
         subs.add(dynamicSub)
         subs.add("/tpcs/ack/event/0000/" + device.code)
+        // 丽达 dev-jdq 里还会订阅原始事件分支（不带 code），prdKey 非空时设备会往这条共享分支发事件
+        subTopic.topic?.takeIf { it.isNotBlank() }?.let { subs.add(it) }
         if (prdKey != null) {
             subs.add("/" + prdKey + "/tp_event/ack/fd/" + device.code)
         }
