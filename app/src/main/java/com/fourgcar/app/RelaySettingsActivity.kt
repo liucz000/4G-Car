@@ -292,7 +292,9 @@ class RelaySettingsActivity : AppCompatActivity() {
         renderActionRows(llKongRows, "kong", kongRows, guanFromFirst = false)
 
         suppressBleLong = true
-        swBleLong.isChecked = devConf.booleanValue("blelong", true)
+        val lockPowerCutEnabled = devConf.booleanValue("blelong", true)
+        swBleLong.isChecked = lockPowerCutEnabled
+        tokenStore.saveLockPowerCutEnabled(lockPowerCutEnabled)
         suppressBleLong = false
 
         val currentUserId = tokenStore.loadUser()?.userId
@@ -870,8 +872,10 @@ class RelaySettingsActivity : AppCompatActivity() {
     }
 
     private fun applyKeyPowerCut(enabled: Boolean) {
+        tokenStore.saveLockPowerCutEnabled(enabled)
         publishSignal({ controller -> controller.setKeyPowerCut(enabled) }) { error ->
             if (error != null) {
+                tokenStore.saveLockPowerCutEnabled(!enabled)
                 suppressBleLong = true
                 swBleLong.isChecked = !enabled
                 suppressBleLong = false

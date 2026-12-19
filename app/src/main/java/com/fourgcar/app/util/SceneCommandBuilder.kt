@@ -30,10 +30,15 @@ object SceneCommandBuilder {
     /**
      * 原 APK 锁车/解锁流程（通道固定：2=钥匙电源，0=开锁，1=关锁）：
      * - 解锁：先给钥匙通道通电（[2,1,0,0]），再触发解锁通道 [0,1,2,10*open.val0]
-     * - 锁车：先触发锁车通道 [1,1,0,10*close.val0]，val0+3 秒后给钥匙通道断电 [2,0,0,10*(close.val0+3)]
+     * - 锁车：先触发锁车通道 [1,1,0,10*close.val0]；仅当“关锁断电”开启时，
+     *   才追加 val0+3 秒后的钥匙断电步骤 [2,0,0,10*(close.val0+3)]
      * 配置缺失时返回 null，不做兜底下发。
      */
-    fun buildLockScene(root: JsonObject?, unlock: Boolean): SceneCommand? {
+    fun buildLockScene(
+        root: JsonObject?,
+        unlock: Boolean,
+        lockPowerCutEnabled: Boolean = isLockPowerCutEnabled(root)
+    ): SceneCommand? {
         if (root == null) {
             return null
         }
@@ -46,9 +51,38 @@ object SceneCommandBuilder {
             entries.add(listOf(UNLOCK_CHANNEL, 1, 2, (val0 * 10f).toInt()))
         } else {
             entries.add(listOf(LOCK_CHANNEL, 1, 0, (val0 * 10f).toInt()))
-            entries.add(listOf(KEY_POWER_CHANNEL, 0, 0, ((val0 + POWER_CUT_DELAY_SECONDS) * 10f).toInt()))
+            if (lockPowerCutEnabled) {
+                entries.add(listOf(KEY_POWER_CHANNEL, 0, 0, ((val0 + POWER_CUT_DELAY_SECONDS) * 10f).toInt()))
+            }
         }
         return SceneCommand(toJson(entries))
+    }
+
+    /**
+     * 读取设置里的“关锁断电”开关（scnConf.blelong），缺省与 lida 一致默认为开启。
+     */
+    fun isLockPowerCutEnabled(root: JsonObject?): Boolean {
+        val element = root?.get("blelong") ?: return true
+        if (element.isJsonNull) {
+            return true
+        }
+        return try {
+            when {
+                element.asJsonPrimitive.isBoolean -> element.asBoolean
+                element.asJsonPrimitive.isNumber -> element.asInt != 0
+                element.asJsonPrimitive.isString -> {
+                    val text = element.asString.trim().lowercase()
+                    when (text) {
+                        "false", "0", "off", "no" -> false
+                        "true", "1", "on", "yes" -> true
+                        else -> true
+                    }
+                }
+                else -> true
+            }
+        } catch (ignored: Exception) {
+            true
+        }
     }
 
     /**

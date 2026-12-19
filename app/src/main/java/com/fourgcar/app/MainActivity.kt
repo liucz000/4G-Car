@@ -916,7 +916,9 @@ class MainActivity : AppCompatActivity() {
             showToastOnUiThread("请点击设置")
             return
         }
-        val command = SceneCommandBuilder.buildLockScene(root, unlock)
+        val lockPowerCutEnabled = tokenStore.loadLockPowerCutEnabled()
+            ?: SceneCommandBuilder.isLockPowerCutEnabled(root)
+        val command = SceneCommandBuilder.buildLockScene(root, unlock, lockPowerCutEnabled)
         if (command == null) {
             showToastOnUiThread("请点击设置")
             return

@@ -100,6 +100,17 @@ class TokenStore(context: Context) {
         preferences.edit().remove(KEY_CENTER_ACTION_ACTIVE).apply()
     }
 
+    fun saveLockPowerCutEnabled(enabled: Boolean) {
+        preferences.edit().putBoolean(KEY_LOCK_POWER_CUT_ENABLED, enabled).apply()
+    }
+
+    fun loadLockPowerCutEnabled(): Boolean? {
+        if (!preferences.contains(KEY_LOCK_POWER_CUT_ENABLED)) {
+            return null
+        }
+        return preferences.getBoolean(KEY_LOCK_POWER_CUT_ENABLED, true)
+    }
+
     fun savePrimaryLockSelection(selection: Int) {
         if (selection < 0) {
             clearPrimaryLockSelection()
@@ -161,6 +172,7 @@ class TokenStore(context: Context) {
         private const val KEY_SAVED_DEVICE_ID = "saved_device_id"
         private const val KEY_CENTER_ACTION_ACTIVE = "center_action_active"
         private const val KEY_PRIMARY_LOCK_SELECTION = "primary_lock_selection"
+        private const val KEY_LOCK_POWER_CUT_ENABLED = "lock_power_cut_enabled"
         private const val KEY_VEHICLE_POWER_STATE = "vehicle_power_state"
         private const val KEY_HOME_BUTTON_BINDING_PREFIX = "home_button_binding_"
     }

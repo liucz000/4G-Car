@@ -180,7 +180,9 @@ class RelayWidgetCommandExecutor(context: Context) {
         }
         TopicResolver.mergeTpsTopics(runtime, payload.tps, code)
 
-        val command = SceneCommandBuilder.buildLockScene(root, unlock)
+        val lockPowerCutEnabled = tokenStore.loadLockPowerCutEnabled()
+            ?: SceneCommandBuilder.isLockPowerCutEnabled(root)
+        val command = SceneCommandBuilder.buildLockScene(root, unlock, lockPowerCutEnabled)
             ?: return CommandResult.failure("请点击设置", snapshot)
         val categoryId = if (unlock) "open" else "close"
         val response = api.sceneHandle(
