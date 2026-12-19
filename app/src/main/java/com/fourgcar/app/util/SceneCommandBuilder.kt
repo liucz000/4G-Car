@@ -59,6 +59,8 @@ object SceneCommandBuilder {
 
     /**
      * 原 APK 多功能里的开窗/关窗（open2/close2）：
+     * - open2=开窗=降窗：使用 open 配置、通道 0；
+     * - close2=关窗=升窗：使用 close 配置、通道 1；
      * - mod=0：单段 [0/1,1,0,10*val1]
      * - mod=1：短按两段 [0/1,1,0,10*val0] + [0/1,1,10*(val0+0.8),10*(val0+0.8+val1)]
      * 必须已配置 open.sta / close.sta，否则返回 null 提示不支持或未设置。
@@ -67,7 +69,8 @@ object SceneCommandBuilder {
         if (root == null) {
             return null
         }
-        val sectionKey = if (up) "open" else "close"
+        // 升窗对应关窗 close2，降窗对应开窗 open2
+        val sectionKey = if (up) "close" else "open"
         val section = root.get(sectionKey)?.takeIf { it.isJsonObject }?.asJsonObject ?: return null
         val sta = section.get("sta")?.takeIf { it.isJsonArray }?.asJsonArray ?: return null
         if (sta.size() == 0) {
@@ -79,7 +82,7 @@ object SceneCommandBuilder {
         } catch (ignored: Exception) {
             0
         }
-        val channel = if (up) 0 else 1
+        val channel = if (up) 1 else 0
         val entries = ArrayList<List<Int>>()
         if (mod == 0) {
             entries.add(listOf(channel, 1, 0, (val1 * 10f).toInt()))

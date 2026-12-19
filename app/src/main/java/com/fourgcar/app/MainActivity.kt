@@ -931,7 +931,8 @@ class MainActivity : AppCompatActivity() {
             showToastOnUiThread("不支持或未设置")
             return
         }
-        val categoryId = if (up) "open2" else "close2"
+        // 升窗=多功能里的关窗 close2，降窗=多功能里的开窗 open2
+        val categoryId = if (up) "close2" else "open2"
         val title = windowTitle(if (up) WINDOW_UP else WINDOW_DOWN)
         sendSceneRequest(
             categoryId = categoryId,
@@ -1185,6 +1186,8 @@ class MainActivity : AppCompatActivity() {
             binding != null && binding >= FUNCTION_UNLOCK -> bindFunctionButton(button, binding)
             binding != null && binding < WINDOW_UP ->
                 bindButton(button, channelAt(binding), binding, rawChannelBinding = true, bindingSlot = slot)
+            // 首页默认第 3 键为升窗，未显式绑定时走多功能里的关窗关闭场景（close2）
+            binding == null && slot == 2 -> bindWindowButton(button, slot, true)
             else -> bindButton(button, fallbackChannel, slot, bindingSlot = slot)
         }
     }
@@ -1451,8 +1454,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun functionTitle(value: Int): String {
         return when (value) {
-            WINDOW_UP -> functionName("open2", "升窗")
-            WINDOW_DOWN -> functionName("close2", "降窗")
+            WINDOW_UP -> functionName("close2", "升窗")
+            WINDOW_DOWN -> functionName("open2", "降窗")
             FLOW_START -> functionName("qidong", "启动")
             FLOW_STOP -> functionName("xihuo", "熄火")
             FUNCTION_UNLOCK -> functionName("open", "开锁")
@@ -1479,8 +1482,8 @@ class MainActivity : AppCompatActivity() {
             FLOW_STOP -> "xihuo"
             FUNCTION_AIRCON -> "kong"
             FUNCTION_WASH -> "xiche"
-            WINDOW_UP -> "open2"
-            WINDOW_DOWN -> "close2"
+            WINDOW_UP -> "close2"
+            WINDOW_DOWN -> "open2"
             else -> null
         }
     }
