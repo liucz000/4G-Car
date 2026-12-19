@@ -204,6 +204,13 @@ class RelayController(
             }
         }
 
+        // 原 APK 首页：op=21 且 type=2 才更新钥匙通断电状态（ud==1 通电，否则断电）
+        if (isKeyPowerSwitchFeedback(push)) {
+            val data = push?.data ?: return false
+            val nextState = if (data.ud == 1) 1 else 0
+            return applyKeyPowerState(nextState)
+        }
+
         if (isChannelSwitchFeedback(push)) {
             val data = push.data ?: return false
             val type = data.type ?: return false
@@ -211,9 +218,6 @@ class RelayController(
                 return false
             }
             runtime.channels[type].sta = if (data.ud == 1) 1 else 0
-            if (type == KEY_POWER_CHANNEL_TYPE) {
-                runtime.keyPowerState = if (data.ud == 1) 1 else 0
-            }
             return true
         }
 
@@ -233,10 +237,11 @@ class RelayController(
         }
 
         if (isChannelSnapshotFeedback(push)) {
-            val lu = push.lu ?: return false
+            val lu = push?.lu ?: return false
             val count = minOf(lu.size, runtime.channels.size)
             for (i in 0 until count) {
-                if (i == KEY_POWER_CHANNEL_TYPE && runtime.keyPowerState != null) {
+                // 开锁/关锁/钥匙电源状态只由 lida 的场景回传与 op21/op102 更新，避免历史快照覆盖
+                if (i <= KEY_POWER_CHANNEL_TYPE) {
                     continue
                 }
                 runtime.channels[i].sta = if (lu[i] == 1) 1 else 0
@@ -258,13 +263,7 @@ class RelayController(
         }
 
         if (isIoSnapshotFeedback(push)) {
-            val changedIo = applyIoSnapshot(push?.data?.io)
-            val changedSwitch = applySwitchInputs(push?.data?.sw)
-            return changedIo || changedSwitch
-        }
-
-        if (isSwitchInputFeedback(push)) {
-            return applySwitchInputs(push?.data?.sw)
+            return applyIoSnapshot(push?.data?.io)
         }
 
         return false
@@ -273,27 +272,33 @@ class RelayController(
     fun isStatusFeedback(raw: String): Boolean {
         val push = parsePush(raw) ?: return false
         return isVoltageFeedback(push) ||
+            isKeyPowerSwitchFeedback(push) ||
             isChannelSwitchFeedback(push) ||
             isInterlockFeedback(push) ||
             isSceneCategoryFeedback(push) ||
             isChannelSnapshotFeedback(push) ||
             isDevCarIoFeedback(push) ||
             isIoSnapshotFeedback(push) ||
-            isSwitchInputFeedback(push) ||
             isAnyChannelOperationFeedback(push)
     }
 
     fun getFeedbackChannelTypes(raw: String): Set<Int> {
         val push = parsePush(raw) ?: return emptySet()
+        if (isKeyPowerSwitchFeedback(push)) {
+            return setOf(KEY_POWER_CHANNEL_TYPE)
+        }
         if (isChannelSwitchFeedback(push) || isInterlockFeedback(push) || isAnyChannelOperationFeedback(push)) {
             val type = push?.data?.type ?: return emptySet()
             return setOf(type)
         }
         if (isChannelSnapshotFeedback(push)) {
-            val lu = push.lu ?: return emptySet()
+            val lu = push?.lu ?: return emptySet()
             val types = HashSet<Int>()
             val count = minOf(lu.size, runtime.channels.size)
             for (i in 0 until count) {
+                if (i <= KEY_POWER_CHANNEL_TYPE) {
+                    continue
+                }
                 types.add(i)
             }
             return types
@@ -308,24 +313,11 @@ class RelayController(
             val types = HashSet<Int>()
             resolveUnlockChannel()?.let { types.add(it.type) }
             resolveLockChannel()?.let { types.add(it.type) }
-            val io = push?.data?.io
-            if (io != null && io.length > KEY_POWER_CHANNEL_TYPE) {
-                types.add(KEY_POWER_CHANNEL_TYPE)
-            }
-            if (isSwitchInputFeedback(push)) {
-                types.add(KEY_POWER_CHANNEL_TYPE)
-            }
+            types.add(KEY_POWER_CHANNEL_TYPE)
             return types
         }
         if (isIoSnapshotFeedback(push)) {
-            val types = HashSet(collectIoSnapshotChannelTypes(push?.data?.io))
-            if (isSwitchInputFeedback(push)) {
-                types.add(KEY_POWER_CHANNEL_TYPE)
-            }
-            return types
-        }
-        if (isSwitchInputFeedback(push)) {
-            return setOf(KEY_POWER_CHANNEL_TYPE)
+            return HashSet(collectIoSnapshotChannelTypes(push?.data?.io))
         }
         return emptySet()
     }
@@ -359,8 +351,13 @@ class RelayController(
         return push?.data?.op == 62 && push?.data?.val0 != null
     }
 
+    private fun isKeyPowerSwitchFeedback(push: DevicePush?): Boolean {
+        return push?.data?.op == 21 && push?.data?.type == KEY_POWER_CHANNEL_TYPE
+    }
+
     private fun isChannelSwitchFeedback(push: DevicePush?): Boolean {
         return push?.data?.type != null &&
+            push?.data?.type != KEY_POWER_CHANNEL_TYPE &&
             isBinaryChannelStateValue(push?.data?.ud) &&
             push?.data?.op == 21
     }
@@ -374,7 +371,7 @@ class RelayController(
     }
 
     private fun isChannelSnapshotFeedback(push: DevicePush?): Boolean {
-        return push?.lu != null
+        return push?.data == null && push?.lu != null
     }
 
     private fun isSceneCategoryFeedback(push: DevicePush?): Boolean {
@@ -388,36 +385,6 @@ class RelayController(
 
     private fun isIoSnapshotFeedback(push: DevicePush?): Boolean {
         return push?.data?.op == 101 && push?.data?.io != null
-    }
-
-    private fun isSwitchInputFeedback(push: DevicePush?): Boolean {
-        return push?.data?.op != null &&
-            push?.data?.sw != null &&
-            (push?.data?.op == 101 || push?.data?.op == 102)
-    }
-
-    /**
-     * 与原 APK 首页一致：op=101/102 的 sw 字符串第 3 位（index 2）表示钥匙供电状态。
-     */
-    private fun applySwitchInputs(sw: String?): Boolean {
-        if (sw == null || sw.length <= KEY_POWER_CHANNEL_TYPE) {
-            return false
-        }
-        val value = sw[KEY_POWER_CHANNEL_TYPE]
-        if (value != '0' && value != '1') {
-            return false
-        }
-        val nextState = if (value == '1') 1 else 0
-        var changed = runtime.keyPowerState != nextState
-        runtime.keyPowerState = nextState
-        if (KEY_POWER_CHANNEL_TYPE in runtime.channels.indices) {
-            val channel = runtime.channels[KEY_POWER_CHANNEL_TYPE]
-            if (channel.sta != nextState) {
-                channel.sta = nextState
-                changed = true
-            }
-        }
-        return changed
     }
 
     /**
@@ -469,13 +436,10 @@ class RelayController(
     }
 
     private fun applyKeyPowerBit(io: String?): Boolean {
-        if (io == null || io.length <= KEY_POWER_CHANNEL_TYPE) {
+        if (io == null) {
             return false
         }
-        val value = io[KEY_POWER_CHANNEL_TYPE]
-        if (value != '0' && value != '1') {
-            return false
-        }
+        val value = io.getOrNull(KEY_POWER_CHANNEL_TYPE)
         return applyKeyPowerState(if (value == '1') 1 else 0)
     }
 
@@ -513,40 +477,13 @@ class RelayController(
         return changed
     }
 
+    // 与原 APK 首页一致：开锁/关锁固定对应通道 0/1
     private fun resolveUnlockChannel(): RelayChannel? {
-        return runtime.channels.firstOrNull { matchesChannelAction(it.name, "unlock") }
-            ?: runtime.channels.getOrNull(0)
+        return runtime.channels.getOrNull(0)
     }
 
     private fun resolveLockChannel(): RelayChannel? {
-        return runtime.channels.firstOrNull { matchesChannelAction(it.name, "lock") }
-            ?: runtime.channels.getOrNull(1)
-    }
-
-    private fun matchesChannelAction(rawName: String?, action: String): Boolean {
-        val name = normalizeChannelName(rawName)
-        if (action == "unlock") {
-            return name.contains("开锁") ||
-                name.contains("解锁") ||
-                name.contains("开门") ||
-                name.contains("unlock")
-        }
-        return name.contains("关锁") ||
-            name.contains("闭锁") ||
-            name.contains("锁车") ||
-            name.contains("上锁") ||
-            (name.contains("lock") && !name.contains("unlock"))
-    }
-
-    private fun normalizeChannelName(value: String?): String {
-        return value?.trim()?.lowercase(java.util.Locale.ROOT)
-            ?.replace(" ", "")
-            ?.replace("-", "")
-            ?.replace("_", "")
-            ?.replace("/", "")
-            ?.replace(".", "")
-            ?.replace("·", "")
-            .orEmpty()
+        return runtime.channels.getOrNull(1)
     }
 
     private fun applyIoSnapshot(io: String?): Boolean {
@@ -556,6 +493,10 @@ class RelayController(
         var changed = false
         val count = minOf(io.length, runtime.channels.size)
         for (i in 0 until count) {
+            // 开锁/关锁/钥匙电源状态只由场景回传与 op21/op102 更新
+            if (i <= KEY_POWER_CHANNEL_TYPE) {
+                continue
+            }
             val value = io[i]
             if (value != '0' && value != '1') {
                 continue
@@ -577,6 +518,9 @@ class RelayController(
         val types = HashSet<Int>()
         val count = minOf(io.length, runtime.channels.size)
         for (i in 0 until count) {
+            if (i <= KEY_POWER_CHANNEL_TYPE) {
+                continue
+            }
             val value = io[i]
             if (value == '0' || value == '1') {
                 types.add(i)

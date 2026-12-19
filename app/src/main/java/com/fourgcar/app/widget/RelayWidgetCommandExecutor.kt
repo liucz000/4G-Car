@@ -11,7 +11,6 @@ import com.fourgcar.app.model.DeviceListPayload
 import com.fourgcar.app.model.DeviceQuery
 import com.fourgcar.app.model.LoginPayload
 import com.fourgcar.app.model.OAuthToken
-import com.fourgcar.app.model.RelayChannel
 import com.fourgcar.app.model.RelayRuntime
 import com.fourgcar.app.model.SceneHandleRequest
 import com.fourgcar.app.model.UserInfo
@@ -24,7 +23,6 @@ import com.fourgcar.app.util.TopicResolver
 import com.fourgcar.app.util.VendorConfig
 import com.google.gson.JsonParser
 import retrofit2.Call
-import java.util.Locale
 
 class RelayWidgetCommandExecutor(context: Context) {
     private val tokenStore = TokenStore(context.applicationContext)
@@ -75,16 +73,10 @@ class RelayWidgetCommandExecutor(context: Context) {
             )
         }
 
-        val channel = resolveActionChannel(runtime.channels, resolvedAction)
-            ?: return CommandResult.failure(
-                RelayWidgetActions.resolveActionLabel(resolvedAction) + "通道未配置",
-                snapshot
-            )
         return executeLockScene(
             runtime,
             snapshot,
             unlock = RelayWidgetActions.ACTION_UNLOCK == resolvedAction,
-            unlockChannel = channel,
             deviceCode = device?.code?.trim().orEmpty()
         )
     }
@@ -166,7 +158,6 @@ class RelayWidgetCommandExecutor(context: Context) {
         runtime: RelayRuntime,
         snapshot: RelayWidgetSnapshot,
         unlock: Boolean,
-        unlockChannel: RelayChannel,
         deviceCode: String
     ): CommandResult {
         val devId = tokenStore.loadSavedDeviceId().trim()
@@ -189,16 +180,8 @@ class RelayWidgetCommandExecutor(context: Context) {
         }
         TopicResolver.mergeTpsTopics(runtime, payload.tps, code)
 
-        val resolvedUnlockChannel = if (unlock) unlockChannel else resolveUnlockChannel(runtime.channels)
-        val resolvedLockChannel = if (unlock) resolveLockChannel(runtime.channels) else unlockChannel
-        val powerChannel = resolvePowerChannel(runtime.channels)
-        val command = SceneCommandBuilder.buildLockScene(
-            root,
-            unlock,
-            resolvedUnlockChannel?.type ?: 0,
-            resolvedLockChannel?.type ?: 1,
-            powerChannel?.type ?: 2
-        ) ?: return CommandResult.failure("请点击设置", snapshot)
+        val command = SceneCommandBuilder.buildLockScene(root, unlock)
+            ?: return CommandResult.failure("请点击设置", snapshot)
         val categoryId = if (unlock) "open" else "close"
         val response = api.sceneHandle(
             SceneHandleRequest(code, command.va13, categoryId, VendorConfig.SHOP_ID, command.count)
@@ -212,18 +195,17 @@ class RelayWidgetCommandExecutor(context: Context) {
         }
 
         tokenStore.savePrimaryLockSelection(if (unlock) 0 else 1)
+        val unlockChannel = runtime.channels.getOrNull(0)
+        val lockChannel = runtime.channels.getOrNull(1)
         if (unlock) {
-            resolvedUnlockChannel?.sta = 1
-            if (resolvedLockChannel != null && resolvedLockChannel !== resolvedUnlockChannel) {
-                resolvedLockChannel.sta = 0
+            unlockChannel?.sta = 1
+            if (lockChannel != null && lockChannel !== unlockChannel) {
+                lockChannel.sta = 0
             }
-            powerChannel?.sta = 1
-            runtime.keyPowerState = 1
-            tokenStore.saveVehiclePowerState(true)
         } else {
-            resolvedLockChannel?.sta = 1
-            if (resolvedUnlockChannel != null && resolvedUnlockChannel !== resolvedLockChannel) {
-                resolvedUnlockChannel.sta = 0
+            lockChannel?.sta = 1
+            if (unlockChannel != null && unlockChannel !== lockChannel) {
+                unlockChannel.sta = 0
             }
         }
 
@@ -254,40 +236,13 @@ class RelayWidgetCommandExecutor(context: Context) {
         }
     }
 
-    private fun resolveUnlockChannel(channels: List<RelayChannel>): RelayChannel? {
-        return findChannelByAction(channels, RelayWidgetActions.ACTION_UNLOCK)
-            ?: channelAt(channels, 0)
-    }
-
-    private fun resolveLockChannel(channels: List<RelayChannel>): RelayChannel? {
-        return findChannelByAction(channels, RelayWidgetActions.ACTION_LOCK)
-            ?: channelAt(channels, 1)
-    }
-
-    private fun resolvePowerChannel(channels: List<RelayChannel>): RelayChannel? {
-        for (channel in channels) {
-            val name = normalizeChannelName(channel.name)
-            if (name.contains("钥匙") ||
-                name.contains("通电") ||
-                name.contains("供电") ||
-                name.contains("上电") ||
-                name.contains("acc") ||
-                name.contains("电源") ||
-                name.contains("power")
-            ) {
-                return channel
-            }
-        }
-        return channelAt(channels, 2)
-    }
-
     private fun resolveLockedState(runtime: RelayRuntime): Boolean? {
         val channels = runtime.channels
-        val lockChannel = findChannelByAction(channels, RelayWidgetActions.ACTION_LOCK)
+        val lockChannel = channels.getOrNull(1)
         if (lockChannel != null && lockChannel.sta == 1) {
             return true
         }
-        val unlockChannel = findChannelByAction(channels, RelayWidgetActions.ACTION_UNLOCK)
+        val unlockChannel = channels.getOrNull(0)
         if (unlockChannel != null && unlockChannel.sta == 1) {
             return false
         }
@@ -431,79 +386,6 @@ class RelayWidgetCommandExecutor(context: Context) {
         return tokenStore.loadUser()?.code?.trim().orEmpty()
     }
 
-    private fun resolveActionChannel(channels: List<RelayChannel>, action: String): RelayChannel? {
-        val slot = when (action) {
-            RelayWidgetActions.ACTION_UNLOCK -> HOME_SLOT_UNLOCK
-            RelayWidgetActions.ACTION_LOCK -> HOME_SLOT_LOCK
-            else -> -1
-        }
-        if (slot >= 0) {
-            val boundType = tokenStore.loadHomeButtonBinding(slot)
-            if (boundType >= 0) {
-                channels.firstOrNull { it.type == boundType }?.let { return it }
-            }
-        }
-        val matched = findChannelByAction(channels, action)
-        if (matched != null) {
-            return matched
-        }
-        if (RelayWidgetActions.ACTION_UNLOCK == action) {
-            return channelAt(channels, 0)
-        }
-        if (RelayWidgetActions.ACTION_LOCK == action) {
-            return channelAt(channels, 1)
-        }
-        return null
-    }
-
-    private fun findChannelByAction(channels: List<RelayChannel>?, action: String): RelayChannel? {
-        if (channels == null) {
-            return null
-        }
-        for (channel in channels) {
-            if (matchesChannelAction(channel.name, action)) {
-                return channel
-            }
-        }
-        return null
-    }
-
-    private fun channelAt(channels: List<RelayChannel>?, index: Int): RelayChannel? {
-        if (channels == null || index < 0 || index >= channels.size) {
-            return null
-        }
-        return channels[index]
-    }
-
-    private fun matchesChannelAction(rawName: String?, action: String): Boolean {
-        val name = normalizeChannelName(rawName)
-        if (RelayWidgetActions.ACTION_UNLOCK == action) {
-            return name.contains("开锁") ||
-                name.contains("解锁") ||
-                name.contains("开门") ||
-                name.contains("unlock")
-        }
-        if (RelayWidgetActions.ACTION_LOCK == action) {
-            return name.contains("关锁") ||
-                name.contains("闭锁") ||
-                name.contains("锁车") ||
-                name.contains("上锁") ||
-                (name.contains("lock") && !name.contains("unlock"))
-        }
-        return false
-    }
-
-    private fun normalizeChannelName(value: String?): String {
-        return value?.trim()?.lowercase(Locale.ROOT)
-            ?.replace(" ", "")
-            ?.replace("-", "")
-            ?.replace("_", "")
-            ?.replace("/", "")
-            ?.replace(".", "")
-            ?.replace("·", "")
-            .orEmpty()
-    }
-
     private fun sanitizeAction(action: String?): String? {
         if (RelayWidgetActions.ACTION_UNLOCK == action ||
             RelayWidgetActions.ACTION_LOCK == action ||
@@ -569,7 +451,5 @@ class RelayWidgetCommandExecutor(context: Context) {
         private const val MQTT_SETTLE_DELAY_MS = 600L
         private const val ACTION_SETTLE_DELAY_MS = 1500L
         private const val LOCK_POWER_CUT_WAIT_MS = 5000L
-        private const val HOME_SLOT_UNLOCK = 0
-        private const val HOME_SLOT_LOCK = 1
     }
 }

@@ -874,7 +874,8 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * 原 APK 锁车/解锁流程（/scn/handle）：
-     * 解锁先给钥匙通道通电再触发解锁；锁车先触发锁车再延迟给钥匙通道断电
+     * 解锁先给钥匙通道通电再触发解锁；锁车先触发锁车再延迟给钥匙通道断电。
+     * 通道固定为 0=开锁、1=关锁、2=钥匙电源；钥匙通断电状态只由 MQTT 回传更新。
      */
     private fun executeLockScene(unlock: Boolean) {
         if (lockActionRunning) {
@@ -885,17 +886,7 @@ class MainActivity : AppCompatActivity() {
             showToastOnUiThread("请点击设置")
             return
         }
-        val channels = resolveControlChannels()
-        val unlockChannel = channels.unlock ?: resolveChannelByAction("unlock", 0)
-        val lockChannel = channels.lock ?: resolveChannelByAction("lock", 1)
-        val powerChannel = resolvePowerChannel()
-        val command = SceneCommandBuilder.buildLockScene(
-            root,
-            unlock,
-            unlockChannel?.type ?: 0,
-            lockChannel?.type ?: 1,
-            powerChannel?.type ?: 2
-        )
+        val command = SceneCommandBuilder.buildLockScene(root, unlock)
         if (command == null) {
             showToastOnUiThread("请点击设置")
             return
@@ -912,8 +903,8 @@ class MainActivity : AppCompatActivity() {
                     if (unlock) PRIMARY_LOCK_SELECTION_UNLOCK else PRIMARY_LOCK_SELECTION_LOCK
                 primaryLockSelection = selection
                 tokenStore.savePrimaryLockSelection(selection)
-                applyChannelStateOptimistically(unlock, unlockChannel, lockChannel, powerChannel)
-                updateVehicleStatusViews(powerChannel)
+                applyChannelStateOptimistically(unlock)
+                updateVehicleStatusViews(resolvePowerChannel())
                 bindRelayButtons()
                 refreshWidgetFromState()
             },
@@ -961,25 +952,22 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    private fun applyChannelStateOptimistically(
-        unlock: Boolean,
-        unlockChannel: RelayChannel?,
-        lockChannel: RelayChannel?,
-        powerChannel: RelayChannel?
-    ) {
+    private fun applyChannelStateOptimistically(unlock: Boolean) {
+        val channels = runtime?.channels ?: return
+        val unlockChannel = channels.getOrNull(0)
+        val lockChannel = channels.getOrNull(1)
         if (unlock) {
             unlockChannel?.sta = 1
             if (lockChannel != null && lockChannel !== unlockChannel) {
                 lockChannel.sta = 0
             }
-            powerChannel?.sta = 1
-            runtime?.keyPowerState = 1
         } else {
             lockChannel?.sta = 1
             if (unlockChannel != null && unlockChannel !== lockChannel) {
                 unlockChannel.sta = 0
             }
         }
+        // 钥匙电源状态与原 APK 一致：不乐观改写，等待 op=21 type=2 或 op=102 io[2] 回传
     }
 
     private fun resolveLockUnlockAction(channel: RelayChannel?, labelIndex: Int): Boolean? {
@@ -1117,7 +1105,8 @@ class MainActivity : AppCompatActivity() {
         bindCustomButton(relayButtons[6], 6)
         bindCustomButton(btnWash, WASH_BINDING_SLOT, defaultWash = true)
         updateVehicleStatusViews(resolvePowerChannel())
-        pushWidgetSnapshot(channels.unlock, channels.lock)
+        val fixedChannels = runtime?.channels
+        pushWidgetSnapshot(fixedChannels?.getOrNull(0), fixedChannels?.getOrNull(1))
     }
 
     private fun pushWidgetSnapshot(unlockChannel: RelayChannel?, lockChannel: RelayChannel?) {
@@ -1186,6 +1175,9 @@ class MainActivity : AppCompatActivity() {
             binding != null && binding >= FUNCTION_UNLOCK -> bindFunctionButton(button, binding)
             binding != null && binding < WINDOW_UP ->
                 bindButton(button, channelAt(binding), binding, rawChannelBinding = true, bindingSlot = slot)
+            // 首页默认开锁/关锁直接走 lida 场景，不依赖通道命名或绑定
+            binding == null && slot == 0 -> bindLockActionButton(button, unlock = true)
+            binding == null && slot == 1 -> bindLockActionButton(button, unlock = false)
             // 首页默认第 3 键为升窗，未显式绑定时走多功能里的关窗关闭场景（close2）
             binding == null && slot == 2 -> bindWindowButton(button, slot, true)
             else -> bindButton(button, fallbackChannel, slot, bindingSlot = slot)
@@ -1234,6 +1226,10 @@ class MainActivity : AppCompatActivity() {
             bindWashButton(button)
             return
         }
+        if (binding == FUNCTION_UNLOCK || binding == FUNCTION_LOCK) {
+            bindLockActionButton(button, binding == FUNCTION_UNLOCK)
+            return
+        }
         val title = functionTitle(binding)
         val channel = resolveFunctionChannel(binding)
         if (channel == null || channel.mode == RelayMode.HIDDEN) {
@@ -1273,6 +1269,38 @@ class MainActivity : AppCompatActivity() {
             FUNCTION_MULTI -> resolveChannelByAction("mult", -1)
             FUNCTION_AIRCON -> resolveChannelByAction("aircon", 6)
             else -> null
+        }
+    }
+
+    private fun bindLockActionButton(button: Button, unlock: Boolean) {
+        val title = functionTitle(if (unlock) FUNCTION_UNLOCK else FUNCTION_LOCK)
+        val labelIndex =
+            if (unlock) PRIMARY_LOCK_SELECTION_UNLOCK else PRIMARY_LOCK_SELECTION_LOCK
+        val synthetic = RelayChannel(
+            if (unlock) 0 else 1,
+            title,
+            0,
+            RelayMode.SELF_LOCK,
+            null,
+            null,
+            null,
+            null
+        )
+        button.visibility = View.VISIBLE
+        button.text = title
+        button.isEnabled = true
+        applyButtonIcon(
+            button,
+            if (unlock) R.drawable.ic_action_unlock else R.drawable.ic_action_lock
+        )
+        styleRelayButton(button, synthetic, runtime != null, labelIndex)
+        button.setOnTouchListener(null)
+        button.setOnClickListener {
+            if (runtime == null) {
+                showToastOnUiThread("请先加载设备")
+            } else {
+                executeLockScene(unlock)
+            }
         }
     }
 
@@ -1748,12 +1776,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun resolveChannelLockedState(): Boolean? {
-        if (runtime == null) {
-            return null
-        }
-        val channels = resolveControlChannels()
-        val unlockChannel = channels.unlock
-        val lockChannel = channels.lock
+        val channels = runtime?.channels ?: return null
+        val unlockChannel = channels.getOrNull(0)
+        val lockChannel = channels.getOrNull(1)
         val unlockOn = unlockChannel != null && unlockChannel.sta == 1
         val lockOn = lockChannel != null && lockChannel.sta == 1
         return when {
@@ -1768,8 +1793,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun resolveVehiclePowerStatusText(powerChannel: RelayChannel?): String {
-        // 与原 APK 首页一致：钥匙通电只看 op=21 type=2 的 ud 或 op=101/102 的 sw 第 3 位，
-        // 不再用服务器历史 lu 状态兜底，未收到回传前按未通电处理
+        // 与原 APK 首页一致：钥匙通电只看 op=21 type=2 的 ud 或 op=102 的 io 第 3 位，
+        // 不再用服务器历史状态兜底，未收到回传前按未通电处理
         val keyState = runtime?.keyPowerState ?: 0
         tokenStore.saveVehiclePowerState(keyState == 1)
         return if (keyState == 1) "开启" else "关闭"

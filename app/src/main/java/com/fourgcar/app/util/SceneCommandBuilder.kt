@@ -28,18 +28,12 @@ object SceneCommandBuilder {
     }
 
     /**
-     * 原 APK 锁车/解锁流程：
+     * 原 APK 锁车/解锁流程（通道固定：2=钥匙电源，0=开锁，1=关锁）：
      * - 解锁：先给钥匙通道通电（[2,1,0,0]），再触发解锁通道 [0,1,2,10*open.val0]
      * - 锁车：先触发锁车通道 [1,1,0,10*close.val0]，val0+3 秒后给钥匙通道断电 [2,0,0,10*(close.val0+3)]
      * 配置缺失时返回 null，不做兜底下发。
      */
-    fun buildLockScene(
-        root: JsonObject?,
-        unlock: Boolean,
-        unlockChannelType: Int,
-        lockChannelType: Int,
-        powerChannelType: Int
-    ): SceneCommand? {
+    fun buildLockScene(root: JsonObject?, unlock: Boolean): SceneCommand? {
         if (root == null) {
             return null
         }
@@ -48,11 +42,11 @@ object SceneCommandBuilder {
         val val0 = parsePositiveFloat(section.get("val0")) ?: return null
         val entries = ArrayList<List<Int>>()
         if (unlock) {
-            entries.add(listOf(powerChannelType, 1, 0, 0))
-            entries.add(listOf(unlockChannelType, 1, 2, (val0 * 10f).toInt()))
+            entries.add(listOf(KEY_POWER_CHANNEL, 1, 0, 0))
+            entries.add(listOf(UNLOCK_CHANNEL, 1, 2, (val0 * 10f).toInt()))
         } else {
-            entries.add(listOf(lockChannelType, 1, 0, (val0 * 10f).toInt()))
-            entries.add(listOf(powerChannelType, 0, 0, ((val0 + POWER_CUT_DELAY_SECONDS) * 10f).toInt()))
+            entries.add(listOf(LOCK_CHANNEL, 1, 0, (val0 * 10f).toInt()))
+            entries.add(listOf(KEY_POWER_CHANNEL, 0, 0, ((val0 + POWER_CUT_DELAY_SECONDS) * 10f).toInt()))
         }
         return SceneCommand(toJson(entries))
     }
@@ -171,6 +165,9 @@ object SceneCommandBuilder {
         }
     }
 
+    private const val UNLOCK_CHANNEL = 0
+    private const val LOCK_CHANNEL = 1
+    private const val KEY_POWER_CHANNEL = 2
     private const val POWER_CUT_DELAY_SECONDS = 3f
     private const val WINDOW_TWO_STAGE_GAP_SECONDS = 0.8f
 }
