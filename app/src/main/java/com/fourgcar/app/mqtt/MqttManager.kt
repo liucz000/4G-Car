@@ -32,6 +32,15 @@ class MqttManager(
     private var manualDisconnect = false
     private var reconnecting = false
 
+    /** 本次连接的 clientId，心跳主题要用它拼 */
+    private var clientId: String = ""
+
+    /** 应用层心跳线程；丽达用 /tp18/heart/<clientId> + heart_ack 判死链 */
+    private var heartbeatThread: Thread? = null
+
+    @Volatile
+    private var lastHeartbeatAck = 0L
+
     @Synchronized
     @Throws(Exception::class)
     fun connect(listener: MessageListener) {
@@ -52,8 +61,9 @@ class MqttManager(
 
         val activeClient: MqttAsyncClient
         if (existing == null) {
-            val clientId = "android_" + UUID.randomUUID().toString().replace("-", "").substring(0, 16)
-            activeClient = MqttAsyncClient(serverUri, clientId, MemoryPersistence())
+            val generated = "android_" + UUID.randomUUID().toString().replace("-", "").substring(0, 16)
+            clientId = generated
+            activeClient = MqttAsyncClient(serverUri, generated, MemoryPersistence())
             activeClient.setCallback(createCallback())
             client = activeClient
         } else {
@@ -64,6 +74,7 @@ class MqttManager(
         connectOptions = options
         val token = activeClient.connect(options)
         token.waitForCompletion()
+        startHeartbeat()
     }
 
     @Synchronized
@@ -95,6 +106,8 @@ class MqttManager(
 
         manualDisconnect = true
         reconnecting = false
+        lastHeartbeatAck = 0L
+        heartbeatThread = null
         (this as java.lang.Object).notifyAll()
         try {
             if (activeClient.isConnected) {
@@ -149,6 +162,7 @@ class MqttManager(
                     return
                 }
 
+                startHeartbeat()
                 stateListener?.onConnected(reconnect)
             }
 
@@ -175,11 +189,98 @@ class MqttManager(
                 if (listener == null || topic == null || message == null) {
                     return
                 }
+                if (clientId.isNotEmpty() && topic == "/tp18/heart_ack/" + clientId) {
+                    lastHeartbeatAck = System.currentTimeMillis()
+                    return
+                }
                 val payload = String(message.payload, StandardCharsets.UTF_8).replace("\u0000", "")
                 listener.onMessage(topic, payload)
             }
 
             override fun deliveryComplete(token: IMqttDeliveryToken?) {
+            }
+        }
+    }
+
+    /**
+     * 应用层心跳，对齐丽达 common/mqttUtils.js：
+     *   pub /tp18/heart/<clientId>      {"sid":"3","code":"<clientId>"}
+     *   sub /tp18/heart_ack/<clientId>
+     * 20s 一轮，10s 内没收到 ack 视为死链，强制断开后走 reconnectNow。
+     */
+    private fun startHeartbeat() {
+        if (clientId.isEmpty()) {
+            return
+        }
+        if (heartbeatThread?.isAlive == true) {
+            return
+        }
+        val thread = Thread { runHeartbeatLoop() }
+        thread.isDaemon = true
+        thread.name = "mqtt-heartbeat"
+        heartbeatThread = thread
+        thread.start()
+    }
+
+    private fun runHeartbeatLoop() {
+        val heartTopic = "/tp18/heart/" + clientId
+        val ackTopic = "/tp18/heart_ack/" + clientId
+        try {
+            while (!manualDisconnect) {
+                val activeClient = synchronized(this) { client } ?: break
+                if (activeClient.isConnected) {
+                    try {
+                        subscribeInternal(setOf(ackTopic))
+                    } catch (ignored: Exception) {
+                    }
+
+                    val sentAt = System.currentTimeMillis()
+                    lastHeartbeatAck = 0L
+                    try {
+                        val message = MqttMessage(
+                            "{\"sid\":\"$HEARTBEAT_SID\",\"code\":\"$clientId\"}"
+                                .toByteArray(StandardCharsets.UTF_8)
+                        )
+                        message.qos = 1
+                        message.isRetained = false
+                        activeClient.publish(heartTopic, message)
+                    } catch (ignored: Exception) {
+                    }
+
+                    var acked = false
+                    val deadline = sentAt + HEARTBEAT_ACK_TIMEOUT_MS
+                    while (!manualDisconnect && System.currentTimeMillis() < deadline) {
+                        try {
+                            Thread.sleep(HEARTBEAT_POLL_MS)
+                        } catch (e: InterruptedException) {
+                            Thread.currentThread().interrupt()
+                            return
+                        }
+                        if (lastHeartbeatAck >= sentAt) {
+                            acked = true
+                            break
+                        }
+                    }
+
+                    if (!acked && !manualDisconnect) {
+                        // 心跳无 ack：判定死链，强制断开后触发重连
+                        try {
+                            activeClient.disconnectForcibly(0L, 1000L)
+                        } catch (ignored: Exception) {
+                        }
+                        reconnectNow()
+                    }
+                }
+                try {
+                    Thread.sleep(HEARTBEAT_INTERVAL_MS)
+                } catch (e: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    return
+                }
+            }
+        } finally {
+            synchronized(this) {
+                heartbeatThread = null
             }
         }
     }
@@ -288,5 +389,11 @@ class MqttManager(
 
     companion object {
         private const val RECONNECT_WAIT_TIMEOUT_MS = 5000L
+
+        // 心跳参数与丽达一致：20s 一轮、10s 内等 ack
+        private const val HEARTBEAT_SID = "3"
+        private const val HEARTBEAT_INTERVAL_MS = 20_000L
+        private const val HEARTBEAT_ACK_TIMEOUT_MS = 10_000L
+        private const val HEARTBEAT_POLL_MS = 250L
     }
 }

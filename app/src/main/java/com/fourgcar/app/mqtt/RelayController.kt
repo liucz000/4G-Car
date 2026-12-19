@@ -96,8 +96,14 @@ class RelayController(
     fun onChannelTap(channel: RelayChannel) {
         when (channel.mode) {
             RelayMode.SELF_LOCK -> toggleSelfLock(channel)
+            // 旧固件（v106 以下）没有 op=3，丽达的做法是按下发 op2 ud=1、松手发 op2 ud=0。
+            // 这里补上，避免小组件/点击路径在旧固件上点了没反应。
             RelayMode.MOMENTARY -> if (runtime.isMomentaryNewFirmware()) {
                 pulseMomentary(channel)
+            } else {
+                pressDown(channel)
+                Thread.sleep(LEGACY_MOMENTARY_PRESS_MS)
+                pressUp(channel)
             }
             RelayMode.INTERLOCK -> triggerInterlock(channel)
             RelayMode.SMART_MOMENTARY -> smartMomentary(channel)
@@ -534,17 +540,19 @@ class RelayController(
     }
 
     /**
-     * 与原 APK 首页 combJson 一致：固定 op=6 采样/上报配置
+     * 丽达首页 combJson：优先用设备 conf.gjConf（freq/val/gt/type/ud）；
+     * 没有配置时才退回车载/投喂的出厂值 4320/210/2/1/2。
      */
     @Throws(Exception::class)
     private fun publishHomeConfig() {
+        val cfg = runtime.voltageConfig
         val data = JsonObject()
         data.addProperty("op", 6)
-        data.addProperty("freq", 4320)
-        data.addProperty("val", 210)
-        data.addProperty("gt", 2)
-        data.addProperty("type", 1)
-        data.addProperty("ud", 2)
+        data.addProperty("freq", cfg?.freq ?: DEFAULT_COMB_FREQ)
+        data.addProperty("val", cfg?.value ?: DEFAULT_COMB_VAL)
+        data.addProperty("gt", cfg?.gt ?: DEFAULT_COMB_GT)
+        data.addProperty("type", cfg?.type ?: DEFAULT_COMB_TYPE)
+        data.addProperty("ud", cfg?.ud ?: DEFAULT_COMB_UD)
         publishManagement(data)
     }
 
@@ -658,5 +666,12 @@ class RelayController(
         private const val KEY_POWER_CHANNEL_TYPE = 2
         private const val COMB_CONFIG_DELAY_MS = 200L
         private const val ENGINE_RUNNING_RAW_THRESHOLD = 410f
+        private const val LEGACY_MOMENTARY_PRESS_MS = 200L
+
+        private const val DEFAULT_COMB_FREQ = 4320
+        private const val DEFAULT_COMB_VAL = 210
+        private const val DEFAULT_COMB_GT = 2
+        private const val DEFAULT_COMB_TYPE = 1
+        private const val DEFAULT_COMB_UD = 2
     }
 }
