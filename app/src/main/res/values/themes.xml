@@ -6,7 +6,6 @@
     <item name="android:windowLightStatusBar">false</item>
     <item name="android:windowLightNavigationBar">false</item>
     <item name="android:colorBackground">@color/screen_surface</item>
-    <item name="colorBackground">@color/screen_surface</item>
     <item name="colorOnBackground">@color/screen_on_surface</item>
     <item name="colorPrimary">@color/miuix_accent</item>
     <item name="colorOnPrimary">#06222E</item>
@@ -49,7 +48,7 @@
     <item name="colorControlActivated">@color/miuix_accent</item>
     <item name="android:textColorPrimary">@color/screen_on_surface</item>
     <item name="android:textColorSecondary">@color/miuix_text_secondary</item>
-    <item name="colorBackgroundFloating">@color/panel_surface</item>
+    <item name="android:colorBackgroundFloating">@color/panel_surface</item>
   </style>
 
   <style name="AppTheme" parent="Base.AppTheme" />
