@@ -30,7 +30,7 @@
         android:layout_width="match_parent"
         android:layout_height="220dp"
         android:layout_marginTop="10dp"
-        android:divider="#E2E8F0"
+        android:divider="#E5EAF2"
         android:dividerHeight="1dp" />
 
     <Button
@@ -41,7 +41,7 @@
         android:background="@drawable/dialog_button_secondary"
         android:text="取消"
         android:textAllCaps="false"
-        android:textColor="#FFFFFFFF"
+        android:textColor="#2F6BFF"
         android:textStyle="bold" />
 
 </LinearLayout>

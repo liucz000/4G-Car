@@ -3,19 +3,19 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F6FBFC"
+    android:background="#E4E9F1"
     android:orientation="vertical">
 
     <androidx.appcompat.widget.Toolbar
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
-        android:background="#F6FBFC"
+        android:background="#E4E9F1"
         android:paddingStart="8dp"
         android:paddingEnd="4dp"
         app:popupTheme="@style/ThemeOverlay.RelayDemo.ToolbarPopup"
         app:title="设备设置"
-        app:titleTextColor="#35555E" />
+        app:titleTextColor="#1F2937" />
 
     <ScrollView
         android:layout_width="match_parent"
@@ -43,7 +43,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="设备名称"
-                    android:textColor="#35555E"
+                    android:textColor="#1F2937"
                     android:textSize="13sp" />
 
                 <EditText
@@ -61,8 +61,8 @@
                     android:paddingTop="6dp"
                     android:paddingEnd="4dp"
                     android:paddingBottom="6dp"
-                    android:textColor="#0F172A"
-                    android:textColorHint="#94A3B8"
+                    android:textColor="#101828"
+                    android:textColorHint="#8A93A6"
                     android:textSize="13sp" />
 
                 <CheckBox
@@ -70,9 +70,9 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
-                    android:buttonTint="#35555E"
+                    android:buttonTint="#1F2937"
                     android:text="首页直达"
-                    android:textColor="#0F172A"
+                    android:textColor="#101828"
                     android:textSize="12sp" />
 
             </LinearLayout>
@@ -89,7 +89,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="设备码"
-                    android:textColor="#35555E"
+                    android:textColor="#1F2937"
                     android:textSize="13sp" />
 
                 <EditText
@@ -106,7 +106,7 @@
                     android:paddingTop="6dp"
                     android:paddingEnd="4dp"
                     android:paddingBottom="6dp"
-                    android:textColor="#35555E"
+                    android:textColor="#1F2937"
                     android:textSize="13sp" />
 
                 <TextView
@@ -116,7 +116,7 @@
                     android:layout_marginStart="10dp"
                     android:padding="4dp"
                     android:text="操作说明"
-                    android:textColor="#2563EB"
+                    android:textColor="#3482FF"
                     android:textSize="12sp" />
 
                 <TextView
@@ -126,7 +126,7 @@
                     android:layout_marginStart="8dp"
                     android:padding="4dp"
                     android:text="通道命名"
-                    android:textColor="#2563EB"
+                    android:textColor="#3482FF"
                     android:textSize="12sp" />
 
             </LinearLayout>
@@ -158,7 +158,7 @@
                         android:paddingTop="4dp"
                         android:paddingEnd="2dp"
                         android:paddingBottom="4dp"
-                        android:textColor="#0F172A"
+                        android:textColor="#101828"
                         android:textSize="14sp" />
 
                     <TextView
@@ -169,7 +169,7 @@
                         android:layout_weight="1"
                         android:padding="4dp"
                         android:text="添加 ＋"
-                        android:textColor="#2563EB"
+                        android:textColor="#3482FF"
                         android:textSize="13sp" />
 
                 </LinearLayout>
@@ -209,7 +209,7 @@
                         android:paddingTop="4dp"
                         android:paddingEnd="2dp"
                         android:paddingBottom="4dp"
-                        android:textColor="#0F172A"
+                        android:textColor="#101828"
                         android:textSize="14sp" />
 
                     <TextView
@@ -220,7 +220,7 @@
                         android:layout_weight="1"
                         android:padding="4dp"
                         android:text="添加 ＋"
-                        android:textColor="#2563EB"
+                        android:textColor="#3482FF"
                         android:textSize="13sp" />
 
                 </LinearLayout>
@@ -260,7 +260,7 @@
                         android:paddingTop="4dp"
                         android:paddingEnd="2dp"
                         android:paddingBottom="4dp"
-                        android:textColor="#0F172A"
+                        android:textColor="#101828"
                         android:textSize="14sp" />
 
                     <TextView
@@ -268,7 +268,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="10dp"
                         android:text="点动"
-                        android:textColor="#35555E"
+                        android:textColor="#1F2937"
                         android:textSize="12sp" />
 
                     <EditText
@@ -282,14 +282,14 @@
                         android:maxLines="1"
                         android:paddingTop="4dp"
                         android:paddingBottom="4dp"
-                        android:textColor="#0F172A"
+                        android:textColor="#101828"
                         android:textSize="13sp" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="秒"
-                        android:textColor="#35555E"
+                        android:textColor="#1F2937"
                         android:textSize="12sp" />
 
                 </LinearLayout>
@@ -305,9 +305,9 @@
                         android:id="@+id/cbOpenWindow"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:buttonTint="#35555E"
+                        android:buttonTint="#1F2937"
                         android:text="开窗"
-                        android:textColor="#0F172A"
+                        android:textColor="#101828"
                         android:textSize="12sp" />
 
                     <RadioGroup
@@ -321,18 +321,18 @@
                             android:id="@+id/rbOpenLong"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:buttonTint="#35555E"
+                            android:buttonTint="#1F2937"
                             android:text="长按"
-                            android:textColor="#0F172A"
+                            android:textColor="#101828"
                             android:textSize="12sp" />
 
                         <RadioButton
                             android:id="@+id/rbOpenShort"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:buttonTint="#35555E"
+                            android:buttonTint="#1F2937"
                             android:text="短按解锁再长按"
-                            android:textColor="#0F172A"
+                            android:textColor="#101828"
                             android:textSize="12sp" />
 
                     </RadioGroup>
@@ -348,7 +348,7 @@
                         android:maxLines="1"
                         android:paddingTop="4dp"
                         android:paddingBottom="4dp"
-                        android:textColor="#0F172A"
+                        android:textColor="#101828"
                         android:textSize="13sp" />
 
                     <TextView
@@ -356,7 +356,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="秒"
-                        android:textColor="#35555E"
+                        android:textColor="#1F2937"
                         android:textSize="12sp" />
 
                 </LinearLayout>
@@ -390,7 +390,7 @@
                         android:paddingTop="4dp"
                         android:paddingEnd="2dp"
                         android:paddingBottom="4dp"
-                        android:textColor="#0F172A"
+                        android:textColor="#101828"
                         android:textSize="14sp" />
 
                     <TextView
@@ -398,7 +398,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="10dp"
                         android:text="点动"
-                        android:textColor="#35555E"
+                        android:textColor="#1F2937"
                         android:textSize="12sp" />
 
                     <EditText
@@ -412,14 +412,14 @@
                         android:maxLines="1"
                         android:paddingTop="4dp"
                         android:paddingBottom="4dp"
-                        android:textColor="#0F172A"
+                        android:textColor="#101828"
                         android:textSize="13sp" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="秒"
-                        android:textColor="#35555E"
+                        android:textColor="#1F2937"
                         android:textSize="12sp" />
 
                 </LinearLayout>
@@ -435,9 +435,9 @@
                         android:id="@+id/cbCloseWindow"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:buttonTint="#35555E"
+                        android:buttonTint="#1F2937"
                         android:text="关窗"
-                        android:textColor="#0F172A"
+                        android:textColor="#101828"
                         android:textSize="12sp" />
 
                     <RadioGroup
@@ -451,18 +451,18 @@
                             android:id="@+id/rbCloseLong"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:buttonTint="#35555E"
+                            android:buttonTint="#1F2937"
                             android:text="长按"
-                            android:textColor="#0F172A"
+                            android:textColor="#101828"
                             android:textSize="12sp" />
 
                         <RadioButton
                             android:id="@+id/rbCloseShort"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:buttonTint="#35555E"
+                            android:buttonTint="#1F2937"
                             android:text="短按关锁再长按"
-                            android:textColor="#0F172A"
+                            android:textColor="#101828"
                             android:textSize="12sp" />
 
                     </RadioGroup>
@@ -478,7 +478,7 @@
                         android:maxLines="1"
                         android:paddingTop="4dp"
                         android:paddingBottom="4dp"
-                        android:textColor="#0F172A"
+                        android:textColor="#101828"
                         android:textSize="13sp" />
 
                     <TextView
@@ -486,7 +486,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="秒"
-                        android:textColor="#35555E"
+                        android:textColor="#1F2937"
                         android:textSize="12sp" />
 
                 </LinearLayout>
@@ -507,7 +507,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="关锁断电"
-                    android:textColor="#0F172A"
+                    android:textColor="#101828"
                     android:textSize="13sp" />
 
                 <Switch
@@ -522,7 +522,7 @@
                     android:layout_marginStart="6dp"
                     android:layout_weight="1"
                     android:text=" 取消以后不会自动断电，需要手动在主页左上角关闭钥匙供电 "
-                    android:textColor="#78AFB8"
+                    android:textColor="#7C8598"
                     android:textSize="11sp" />
 
             </LinearLayout>
@@ -549,7 +549,7 @@
                     android:paddingTop="4dp"
                     android:paddingEnd="2dp"
                     android:paddingBottom="4dp"
-                    android:textColor="#0F172A"
+                    android:textColor="#101828"
                     android:textSize="13sp" />
 
                 <EditText
@@ -567,8 +567,8 @@
                     android:paddingTop="4dp"
                     android:paddingEnd="2dp"
                     android:paddingBottom="4dp"
-                    android:textColor="#35555E"
-                    android:textColorHint="#94A3B8"
+                    android:textColor="#1F2937"
+                    android:textColorHint="#8A93A6"
                     android:textSize="13sp" />
 
                 <TextView
@@ -576,7 +576,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
                     android:text="点动"
-                    android:textColor="#35555E"
+                    android:textColor="#1F2937"
                     android:textSize="12sp" />
 
                 <EditText
@@ -591,15 +591,15 @@
                     android:maxLines="1"
                     android:paddingTop="4dp"
                     android:paddingBottom="4dp"
-                    android:textColor="#0F172A"
-                    android:textColorHint="#94A3B8"
+                    android:textColor="#101828"
+                    android:textColorHint="#8A93A6"
                     android:textSize="13sp" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="秒"
-                    android:textColor="#35555E"
+                    android:textColor="#1F2937"
                     android:textSize="12sp" />
 
                 <TextView
@@ -611,7 +611,7 @@
                     android:paddingEnd="4dp"
                     android:paddingBottom="6dp"
                     android:text="＋"
-                    android:textColor="#2563EB"
+                    android:textColor="#3482FF"
                     android:textSize="16sp" />
 
                 <TextView
@@ -650,7 +650,7 @@
                     android:paddingTop="4dp"
                     android:paddingEnd="2dp"
                     android:paddingBottom="4dp"
-                    android:textColor="#0F172A"
+                    android:textColor="#101828"
                     android:textSize="13sp" />
 
                 <EditText
@@ -668,8 +668,8 @@
                     android:paddingTop="4dp"
                     android:paddingEnd="2dp"
                     android:paddingBottom="4dp"
-                    android:textColor="#35555E"
-                    android:textColorHint="#94A3B8"
+                    android:textColor="#1F2937"
+                    android:textColorHint="#8A93A6"
                     android:textSize="13sp" />
 
                 <TextView
@@ -677,7 +677,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
                     android:text="点动"
-                    android:textColor="#35555E"
+                    android:textColor="#1F2937"
                     android:textSize="12sp" />
 
                 <EditText
@@ -692,15 +692,15 @@
                     android:maxLines="1"
                     android:paddingTop="4dp"
                     android:paddingBottom="4dp"
-                    android:textColor="#0F172A"
-                    android:textColorHint="#94A3B8"
+                    android:textColor="#101828"
+                    android:textColorHint="#8A93A6"
                     android:textSize="13sp" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="秒"
-                    android:textColor="#35555E"
+                    android:textColor="#1F2937"
                     android:textSize="12sp" />
 
                 <TextView
@@ -712,7 +712,7 @@
                     android:paddingEnd="4dp"
                     android:paddingBottom="6dp"
                     android:text="＋"
-                    android:textColor="#2563EB"
+                    android:textColor="#3482FF"
                     android:textSize="16sp" />
 
                 <TextView
@@ -756,7 +756,7 @@
                         android:paddingTop="4dp"
                         android:paddingEnd="2dp"
                         android:paddingBottom="4dp"
-                        android:textColor="#0F172A"
+                        android:textColor="#101828"
                         android:textSize="14sp" />
 
                     <TextView
@@ -767,7 +767,7 @@
                         android:layout_weight="1"
                         android:padding="4dp"
                         android:text="添加 ＋"
-                        android:textColor="#2563EB"
+                        android:textColor="#3482FF"
                         android:textSize="13sp" />
 
                 </LinearLayout>
@@ -794,7 +794,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="电平电压"
-                    android:textColor="#0F172A"
+                    android:textColor="#101828"
                     android:textSize="13sp" />
 
                 <EditText
@@ -809,14 +809,14 @@
                     android:maxLines="1"
                     android:paddingTop="4dp"
                     android:paddingBottom="4dp"
-                    android:textColor="#0F172A"
+                    android:textColor="#101828"
                     android:textSize="13sp" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="伏"
-                    android:textColor="#35555E"
+                    android:textColor="#1F2937"
                     android:textSize="12sp" />
 
             </LinearLayout>
@@ -835,7 +835,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="远程操作"
-                    android:textColor="#0F172A"
+                    android:textColor="#101828"
                     android:textSize="13sp" />
 
                 <LinearLayout
@@ -876,14 +876,14 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
                 android:text="备注：以上不设置表示不启用相应功能。"
-                android:textColor="#78AFB8"
+                android:textColor="#7C8598"
                 android:textSize="12sp" />
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="1开2关3钥匙供电固定,其它通道自由定义"
-                android:textColor="#78AFB8"
+                android:textColor="#7C8598"
                 android:textSize="12sp" />
 
             <Button
@@ -903,7 +903,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:gravity="center"
-                android:textColor="#78AFB8"
+                android:textColor="#7C8598"
                 android:textSize="12sp" />
 
         </LinearLayout>

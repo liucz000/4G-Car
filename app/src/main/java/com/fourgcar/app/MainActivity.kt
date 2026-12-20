@@ -5,6 +5,8 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
+import android.view.ContextThemeWrapper
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -28,7 +30,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.widget.Toolbar
+import androidx.appcompat.widget.PopupMenu
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
@@ -71,7 +73,10 @@ import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var toolbar: Toolbar
+    private lateinit var tvDeviceName: TextView
+    private lateinit var tvOnlineStatus: TextView
+    private lateinit var viewOnlineDot: View
+    private lateinit var btnMenuOverflow: View
     private lateinit var tvVoltage: TextView
     private lateinit var ivHeroCar: ImageView
     private lateinit var btnStartStop: View
@@ -121,8 +126,11 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-        setupToolbar()
 
+        tvDeviceName = findViewById(R.id.tvDeviceName)
+        tvOnlineStatus = findViewById(R.id.tvOnlineStatus)
+        viewOnlineDot = findViewById(R.id.viewOnlineDot)
+        btnMenuOverflow = findViewById(R.id.btnMenuOverflow)
         tvVoltage = findViewById<TextView>(R.id.tvVoltage)
         ivHeroCar = findViewById<ImageView>(R.id.ivHeroCar)
         btnStartStop = findViewById<View>(R.id.btnStartStop)
@@ -142,6 +150,7 @@ class MainActivity : AppCompatActivity() {
             findViewById<Button>(R.id.btnRelay7)
         )
         btnWash = findViewById(R.id.btnWash)
+        setupToolbar()
 
         tokenStore = TokenStore(applicationContext)
         api = ApiClient.create(tokenStore)
@@ -217,13 +226,11 @@ class MainActivity : AppCompatActivity() {
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.main_actions, menu)
         applyToolbarMenuColors(menu)
-        tintToolbarOverflowIcon()
         return true
     }
 
     override fun onPrepareOptionsMenu(menu: Menu): Boolean {
         applyToolbarMenuColors(menu)
-        tintToolbarOverflowIcon()
         return super.onPrepareOptionsMenu(menu)
     }
 
@@ -313,17 +320,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupToolbar() {
-        toolbar = findViewById<Toolbar>(R.id.toolbar)
+        val headerBar = findViewById<View>(R.id.headerBar)
         val contentContainer = findViewById<View>(R.id.contentContainer)
-        setSupportActionBar(toolbar)
-        toolbar.setPopupTheme(R.style.ThemeOverlay_RelayDemo_ToolbarPopup)
-        toolbar.setTitleTextColor(COLOR_RELAY_TEXT_DARK)
-        toolbar.elevation = 0f
-        updateToolbarTitle(getString(R.string.label_device_placeholder))
+        btnMenuOverflow.setOnClickListener { anchor -> showMainMenu(anchor) }
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.statusBarColor = Color.parseColor("#D8E5F1")
-        window.navigationBarColor = Color.parseColor("#FFFFFF")
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.parseColor("#E4E9F1")
 
         val insetsController =
             WindowCompat.getInsetsController(window, window.decorView)
@@ -332,13 +335,13 @@ class MainActivity : AppCompatActivity() {
             insetsController.isAppearanceLightNavigationBars = true
         }
 
-        val toolbarLeft = toolbar.paddingLeft
-        val toolbarTop = toolbar.paddingTop
-        val toolbarRight = toolbar.paddingRight
-        val toolbarBottom = toolbar.paddingBottom
-        ViewCompat.setOnApplyWindowInsetsListener(toolbar) { view, insets ->
+        val headerLeft = headerBar.paddingLeft
+        val headerTop = headerBar.paddingTop
+        val headerRight = headerBar.paddingRight
+        val headerBottom = headerBar.paddingBottom
+        ViewCompat.setOnApplyWindowInsetsListener(headerBar) { view, insets ->
             val bars: Insets = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            view.setPadding(toolbarLeft, toolbarTop + bars.top, toolbarRight, toolbarBottom)
+            view.setPadding(headerLeft, headerTop + bars.top, headerRight, headerBottom)
             insets
         }
 
@@ -353,10 +356,16 @@ class MainActivity : AppCompatActivity() {
                 insets
             }
         }
+        updateToolbarTitle(getString(R.string.label_device_placeholder))
     }
 
-    private fun tintToolbarOverflowIcon() {
-        toolbar.overflowIcon?.setTint(COLOR_RELAY_TEXT_MUTED)
+    private fun showMainMenu(anchor: View) {
+        val popupContext = ContextThemeWrapper(this, R.style.ThemeOverlay_RelayDemo_ToolbarPopup)
+        val popup = PopupMenu(popupContext, anchor)
+        popup.menuInflater.inflate(R.menu.main_actions, popup.menu)
+        applyToolbarMenuColors(popup.menu)
+        popup.setOnMenuItemClickListener { item -> onOptionsItemSelected(item) }
+        popup.show()
     }
 
     private fun applyToolbarMenuColors(menu: Menu?) {
@@ -382,11 +391,37 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateToolbarTitle(title: String) {
         runOnUiThread {
-            val actionBar = supportActionBar
-            if (actionBar != null) {
-                actionBar.title = title
-            } else {
-                toolbar.title = title
+            val text = title.trim()
+            val onlineSuffix = "（在线）"
+            val offlineSuffix = "（离线）"
+            val name: String
+            val status: String
+            val dotColor: Int
+            when {
+                text.endsWith(onlineSuffix) -> {
+                    name = text.removeSuffix(onlineSuffix).trim()
+                    status = "在线"
+                    dotColor = COLOR_STATUS_ON
+                }
+                text.endsWith(offlineSuffix) -> {
+                    name = text.removeSuffix(offlineSuffix).trim()
+                    status = "离线"
+                    dotColor = COLOR_STATUS_OFF
+                }
+                else -> {
+                    name = text
+                    status = ""
+                    dotColor = COLOR_STATUS_OFF
+                }
+            }
+            tvDeviceName.text = name.ifEmpty { getString(R.string.label_device_placeholder) }
+            tvOnlineStatus.text = status
+            val badgeVisibility = if (status.isEmpty()) View.GONE else View.VISIBLE
+            tvOnlineStatus.visibility = badgeVisibility
+            viewOnlineDot.visibility = badgeVisibility
+            if (status.isNotEmpty()) {
+                viewOnlineDot.setBackgroundResource(R.drawable.bg_status_dot)
+                viewOnlineDot.backgroundTintList = ColorStateList.valueOf(dotColor)
             }
         }
     }
@@ -1041,8 +1076,8 @@ class MainActivity : AppCompatActivity() {
         btnStartStop.setBackgroundResource(R.drawable.bg_center_action)
         tvStartStopLabel.text = functionTitle(FLOW_START)
         tvStartStopSubLabel.text = "START"
-        tvStartStopLabel.setTextColor(COLOR_RELAY_TEXT_MUTED)
-        tvStartStopSubLabel.setTextColor(COLOR_RELAY_TEXT_MUTED)
+        tvStartStopLabel.setTextColor(COLOR_CENTER_ACTION_ACTIVE_TEXT)
+        tvStartStopSubLabel.setTextColor(COLOR_CENTER_ACTION_ACTIVE_TEXT)
         viewStartStopDivider.setBackgroundColor(COLOR_CENTER_ACTION_DIVIDER)
     }
 
@@ -1083,41 +1118,43 @@ class MainActivity : AppCompatActivity() {
 
         if (channel == null) {
             backgroundColor = COLOR_RELAY_DISABLED
-            textColor = COLOR_RELAY_TEXT_DARK
-            strokeColor = COLOR_RELAY_STROKE_DISABLED
+            textColor = COLOR_RELAY_TEXT_DISABLED
+            strokeColor = Color.TRANSPARENT
         } else if (waitingServerStatus) {
             backgroundColor = COLOR_RELAY_UNKNOWN
             textColor = COLOR_RELAY_TEXT_WARNING
             strokeColor = COLOR_RELAY_STROKE_WARNING
         } else if (!enabled && !displayStateWithoutController) {
             backgroundColor = COLOR_RELAY_DISABLED
-            textColor = COLOR_RELAY_TEXT_DARK
-            strokeColor = COLOR_RELAY_STROKE_DISABLED
+            textColor = COLOR_RELAY_TEXT_DISABLED
+            strokeColor = Color.TRANSPARENT
         } else if (primaryLockButton || statelessActionButton) {
             backgroundColor = COLOR_RELAY_OFF
             textColor = COLOR_RELAY_TEXT_MUTED
-            strokeColor = COLOR_RELAY_STROKE_OFF
+            strokeColor = Color.TRANSPARENT
         } else if (isOn) {
             backgroundColor = COLOR_RELAY_ON
             textColor = COLOR_RELAY_TEXT_DARK
-            strokeColor = COLOR_RELAY_STROKE_ON
+            strokeColor = Color.TRANSPARENT
         } else {
             backgroundColor = COLOR_RELAY_OFF
             textColor = COLOR_RELAY_TEXT_MUTED
-            strokeColor = COLOR_RELAY_STROKE_OFF
+            strokeColor = Color.TRANSPARENT
         }
 
         button.isPressed = false
         button.isSelected = false
         button.isActivated = false
-        button.backgroundTintList = ColorStateList.valueOf(backgroundColor)
-        button.setTextColor(textColor)
+        val stateSpecs = arrayOf(intArrayOf(android.R.attr.state_pressed), intArrayOf())
+        val backgroundColors = intArrayOf(COLOR_RELAY_PRESSED, backgroundColor)
+        val labelColors = intArrayOf(COLOR_RELAY_PRESSED_TEXT, textColor)
+        button.backgroundTintList = ColorStateList(stateSpecs, backgroundColors)
+        button.setTextColor(ColorStateList(stateSpecs, labelColors))
         button.alpha =
             if (enabled || displayStateWithoutController || waitingServerStatus) 1f else 0.92f
         if (button is MaterialButton) {
-            button.strokeWidth = dp(1)
-            button.strokeColor = ColorStateList.valueOf(strokeColor)
-            button.rippleColor = ColorStateList.valueOf(strokeColor)
+            button.strokeWidth = 0
+            button.rippleColor = ColorStateList.valueOf(Color.TRANSPARENT)
             button.iconTint = ColorStateList.valueOf(textColor)
         }
     }
@@ -1182,7 +1219,7 @@ class MainActivity : AppCompatActivity() {
                 button.visibility = View.VISIBLE
                 button.text = "长按选择功能"
                 button.isEnabled = true
-                applyButtonIcon(button, 0)
+                applyButtonIcon(button, R.drawable.ic_action_multi)
                 styleRelayButton(button, null, false, slot)
                 button.setOnTouchListener(null)
                 button.setOnClickListener { showToastOnUiThread("请长按选择功能") }
@@ -1800,11 +1837,11 @@ class MainActivity : AppCompatActivity() {
         val unlocked = channelLocked?.let { !it }
             ?: (primaryLockSelection == PRIMARY_LOCK_SELECTION_UNLOCK)
         tvDoorLockStatus.text = if (unlocked) "已解锁" else "已上锁"
-        tvDoorLockStatus.setTextColor(if (unlocked) COLOR_STATUS_ON else COLOR_STATUS_OFF)
+        setStatusPillDot(tvDoorLockStatus, if (unlocked) COLOR_STATUS_WARN else COLOR_STATUS_ON)
 
         val powered = resolveVehiclePowerStatusText(powerChannel) == "开启"
         tvPowerStatus.text = if (powered) "已通电" else "未通电"
-        tvPowerStatus.setTextColor(if (powered) COLOR_STATUS_ON else COLOR_STATUS_OFF)
+        setStatusPillDot(tvPowerStatus, if (powered) COLOR_STATUS_ON else COLOR_STATUS_OFF)
     }
 
     private fun resolveChannelLockedState(): Boolean? {
@@ -2213,25 +2250,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun buildButtonLabel(channel: RelayChannel?, index: Int): CharSequence {
-        val title = resolveChannelTitle(channel, index)
-        val subtitle =
-            if (index == 6) resolveAirconStateSubtitle(channel) else defaultChannelSubtitle(index)
-        if (subtitle.isEmpty()) {
-            return title
-        }
-
-        val builder = SpannableStringBuilder()
-        builder.append(title)
-        builder.setSpan(StyleSpan(Typeface.BOLD), 0, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        val subtitleStart = builder.length
-        builder.append('\n').append(subtitle)
-        builder.setSpan(
-            RelativeSizeSpan(0.74f),
-            subtitleStart + 1,
-            builder.length,
-            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
-        )
-        return builder
+        return resolveChannelTitle(channel, index)
     }
 
     private fun resolveChannelTitle(channel: RelayChannel?, index: Int): String {
@@ -2261,6 +2280,17 @@ class MainActivity : AppCompatActivity() {
 
     private fun dp(value: Int): Int {
         return Math.round(value * resources.displayMetrics.density)
+    }
+
+    private fun setStatusPillDot(textView: TextView, color: Int) {
+        val size = dp(8)
+        val dot = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(color)
+            setSize(size, size)
+        }
+        textView.setCompoundDrawablesWithIntrinsicBounds(dot, null, null, null)
+        textView.compoundDrawablePadding = dp(6)
     }
 
     private fun updateVoltageText() {
@@ -2748,23 +2778,27 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
-        private val COLOR_RELAY_ON = Color.parseColor("#EAF1FF")
-        private val COLOR_RELAY_OFF = Color.parseColor("#FFFFFF")
-        private val COLOR_RELAY_DISABLED = Color.parseColor("#F2F3F5")
-        private val COLOR_RELAY_TEXT_DARK = Color.parseColor("#1A1A1A")
-        private val COLOR_RELAY_TEXT_MUTED = Color.parseColor("#5B6472")
+        private val COLOR_RELAY_ON = Color.parseColor("#D3E4FF")
+        private val COLOR_RELAY_OFF = Color.parseColor("#E8F1FF")
+        private val COLOR_RELAY_PRESSED = Color.parseColor("#CFE3FF")
+        private val COLOR_RELAY_DISABLED = Color.parseColor("#E6EAF1")
+        private val COLOR_RELAY_TEXT_DARK = Color.parseColor("#2F6BFF")
+        private val COLOR_RELAY_TEXT_MUTED = Color.parseColor("#2F6BFF")
+        private val COLOR_RELAY_TEXT_DISABLED = Color.parseColor("#9AA8C0")
+        private val COLOR_RELAY_PRESSED_TEXT = Color.parseColor("#1D56E0")
         private val COLOR_RELAY_TEXT_WARNING = Color.parseColor("#8A5A00")
-        private val COLOR_RELAY_STROKE_ON = Color.parseColor("#663482FF")
-        private val COLOR_RELAY_STROKE_OFF = Color.parseColor("#14000000")
-        private val COLOR_RELAY_STROKE_DISABLED = Color.parseColor("#0F000000")
+        private val COLOR_RELAY_STROKE_ON = Color.TRANSPARENT
+        private val COLOR_RELAY_STROKE_OFF = Color.TRANSPARENT
+        private val COLOR_RELAY_STROKE_DISABLED = Color.TRANSPARENT
         private val COLOR_RELAY_UNKNOWN = Color.parseColor("#FFF5E6")
         private val COLOR_RELAY_STROKE_WARNING = Color.parseColor("#F0CE9A")
-        private val COLOR_STATUS_ON = Color.parseColor("#12B76A")
-        private val COLOR_STATUS_OFF = Color.parseColor("#8A9299")
-        private val COLOR_SURFACE = Color.parseColor("#F7F7F7")
+        private val COLOR_STATUS_ON = Color.parseColor("#22B573")
+        private val COLOR_STATUS_OFF = Color.parseColor("#A3ACBB")
+        private val COLOR_STATUS_WARN = Color.parseColor("#F59E0B")
+        private val COLOR_SURFACE = Color.parseColor("#E4E9F1")
         private val COLOR_CENTER_ACTION_ACTIVE_TEXT = Color.parseColor("#FFFFFF")
-        private val COLOR_CENTER_ACTION_DIVIDER = Color.parseColor("#E5E7EB")
-        private val COLOR_CENTER_ACTION_DIVIDER_ACTIVE = Color.parseColor("#66FFFFFF")
+        private val COLOR_CENTER_ACTION_DIVIDER = Color.parseColor("#FFFFFF")
+        private val COLOR_CENTER_ACTION_DIVIDER_ACTIVE = Color.parseColor("#E6F0FF")
 
         private const val CHANNEL_ACTION_TIMEOUT_MS = 6000L
         private const val REFRESH_RESULT_TIMEOUT_MS = 6000L
