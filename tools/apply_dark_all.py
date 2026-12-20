@@ -5,7 +5,7 @@ import os
 import sys
 
 ROOT = sys.argv[1] if len(sys.argv) > 1 else "."
-KT = os.path.join(ROOT, "app/src/main/java/com/fourgcar/app/RelaySettingsActivity.kt")
+KT = "app/src/main/java/com/fourgcar/app/RelaySettingsActivity.kt"  # patch() 会自动拼上 ROOT
 
 
 def write(rel_path, content):
