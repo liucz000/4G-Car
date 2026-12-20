@@ -66,10 +66,16 @@
                 android:layout_height="268dp"
                 android:layout_marginTop="2dp">
 
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:layout_margin="10dp"
+                    android:background="@drawable/bg_hero_glow" />
+
                 <ImageView
                     android:id="@+id/ivHeroCar"
-                    android:layout_width="match_parent"
-                    android:layout_height="138dp"
+                    android:layout_width="262dp"
+                    android:layout_height="114dp"
                     android:layout_gravity="center"
                     android:contentDescription="@null"
                     android:scaleType="fitCenter"

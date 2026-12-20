@@ -19,7 +19,7 @@
         android:paddingTop="6dp"
         android:paddingEnd="2dp"
         android:paddingBottom="6dp"
-        android:textColor="#F2F8FF"
+        android:textColor="#0F172A"
         android:textSize="13sp" />
 
     <LinearLayout
@@ -34,7 +34,7 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
             android:text="延时"
-            android:textColor="#9CC2D6"
+            android:textColor="#35555E"
             android:textSize="13sp" />
 
         <EditText
@@ -48,14 +48,14 @@
             android:maxLines="1"
             android:paddingTop="6dp"
             android:paddingBottom="6dp"
-            android:textColor="#F2F8FF"
+            android:textColor="#0F172A"
             android:textSize="13sp" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="秒"
-            android:textColor="#9CC2D6"
+            android:textColor="#35555E"
             android:textSize="13sp" />
 
     </LinearLayout>
@@ -72,7 +72,7 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
             android:text="点动"
-            android:textColor="#9CC2D6"
+            android:textColor="#35555E"
             android:textSize="13sp" />
 
         <EditText
@@ -87,15 +87,15 @@
             android:maxLines="1"
             android:paddingTop="6dp"
             android:paddingBottom="6dp"
-            android:textColor="#F2F8FF"
-            android:textColorHint="#6F93A8"
+            android:textColor="#0F172A"
+            android:textColorHint="#94A3B8"
             android:textSize="13sp" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="秒"
-            android:textColor="#9CC2D6"
+            android:textColor="#35555E"
             android:textSize="13sp" />
 
     </LinearLayout>
@@ -104,11 +104,11 @@
         android:id="@+id/cbActionGuan"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:buttonTint="#9CC2D6"
+        android:buttonTint="#35555E"
         android:paddingStart="4dp"
         android:paddingEnd="0dp"
         android:text="关"
-        android:textColor="#F2F8FF"
+        android:textColor="#0F172A"
         android:textSize="13sp" />
 
     <TextView
@@ -120,7 +120,7 @@
         android:paddingEnd="2dp"
         android:paddingBottom="6dp"
         android:text="✕"
-        android:textColor="#FF6B6B"
+        android:textColor="#B91C1C"
         android:textSize="16sp" />
 
 </LinearLayout>

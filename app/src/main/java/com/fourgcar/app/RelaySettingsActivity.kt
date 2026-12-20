@@ -112,13 +112,6 @@ class RelaySettingsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_relay_settings)
 
-        window.statusBarColor = 0xFF08121E.toInt()
-        window.navigationBarColor = 0xFF070F1A.toInt()
-        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)?.let { controller ->
-            controller.isAppearanceLightStatusBars = false
-            controller.isAppearanceLightNavigationBars = false
-        }
-
         tokenStore = TokenStore(applicationContext)
         api = ApiClient.create(tokenStore)
 
@@ -725,7 +718,7 @@ class RelaySettingsActivity : AppCompatActivity() {
             val input = EditText(this)
             input.setText(entry.name)
             input.setTextSize(14f)
-            input.setTextColor(0xFFF2F8FF.toInt())
+            input.setTextColor(0xFF0F172A.toInt())
             input.setSingleLine(true)
             container.addView(input)
             inputs.add(input)
