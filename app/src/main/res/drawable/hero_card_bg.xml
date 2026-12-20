@@ -122,82 +122,139 @@
         android:strokeLineCap="round"
         android:strokeWidth="2.4" />
 
-    <!-- 车底环境阴影：中心对准两轮中点 (560,466)，角度与轮距线一致 -->
+    <!-- 车底整体阴影：沿整个车底轮廓铺设，覆盖左右车轮与底盘下方 -->
     <group
-        android:pivotX="560"
-        android:pivotY="466"
-        android:rotation="-13">
+        android:pivotX="450"
+        android:pivotY="465"
+        android:rotation="-8">
         <path
-            android:pathData="M315,466 C315,447 416,432 560,432 C704,432 805,447 805,466 C805,485 704,500 560,500 C416,500 315,485 315,466 Z">
+            android:pathData="M130,465 C130,425.2 273.3,393 450,393 C626.7,393 770,425.2 770,465 C770,504.8 626.7,537 450,537 C273.3,537 130,504.8 130,465 Z">
             <aapt:attr name="android:fillColor">
                 <gradient
-                    android:centerX="560"
-                    android:centerY="466"
+                    android:centerX="450"
+                    android:centerY="465"
                     android:endColor="#002A3444"
-                    android:gradientRadius="270"
+                    android:gradientRadius="360"
                     android:startColor="#2E2A3444"
                     android:type="radial" />
             </aapt:attr>
         </path>
     </group>
-
-    <!-- 左轮软阴影 + 接地核心（接地点 445,491） -->
     <group
-        android:pivotX="445"
-        android:pivotY="491"
+        android:pivotX="175"
+        android:pivotY="455"
         android:rotation="-13">
         <path
-            android:pathData="M371,491 C371,484 404,479 445,479 C486,479 519,484 519,491 C519,498 486,503 445,503 C404,503 371,498 371,491 Z">
+            android:pathData="M115,455 C115,444.0 141.9,435 175,435 C208.1,435 235,444.0 235,455 C235,466.0 208.1,475 175,475 C141.9,475 115,466.0 115,455 Z">
             <aapt:attr name="android:fillColor">
                 <gradient
-                    android:centerX="445"
-                    android:centerY="491"
+                    android:centerX="175"
+                    android:centerY="455"
                     android:endColor="#002A3444"
-                    android:gradientRadius="84"
-                    android:startColor="#662A3444"
-                    android:type="radial" />
-            </aapt:attr>
-        </path>
-        <path
-            android:pathData="M411,491 C411,488 426,486 445,486 C464,486 479,488 479,491 C479,494 464,496 445,496 C426,496 411,494 411,491 Z">
-            <aapt:attr name="android:fillColor">
-                <gradient
-                    android:centerX="445"
-                    android:centerY="491"
-                    android:endColor="#002A3444"
-                    android:gradientRadius="40"
-                    android:startColor="#882A3444"
-                    android:type="radial" />
-            </aapt:attr>
-        </path>
-    </group>
-
-    <!-- 右轮软阴影 + 接地核心（接地点 674,440） -->
-    <group
-        android:pivotX="674"
-        android:pivotY="440"
-        android:rotation="-13">
-        <path
-            android:pathData="M612,440 C612,434 640,430 674,430 C708,430 736,434 736,440 C736,446 708,450 674,450 C640,450 612,446 612,440 Z">
-            <aapt:attr name="android:fillColor">
-                <gradient
-                    android:centerX="674"
-                    android:centerY="440"
-                    android:endColor="#002A3444"
-                    android:gradientRadius="72"
+                    android:gradientRadius="81"
                     android:startColor="#552A3444"
                     android:type="radial" />
             </aapt:attr>
         </path>
+    </group>
+    <group
+        android:pivotX="230"
+        android:pivotY="468"
+        android:rotation="-13">
         <path
-            android:pathData="M646,440 C646,437 658,435 674,435 C690,435 702,437 702,440 C702,443 690,445 674,445 C658,445 646,443 646,440 Z">
+            android:pathData="M135,468 C135,455.8 177.5,446 230,446 C282.5,446 325,455.8 325,468 C325,480.2 282.5,490 230,490 C177.5,490 135,480.2 135,468 Z">
             <aapt:attr name="android:fillColor">
                 <gradient
-                    android:centerX="674"
+                    android:centerX="230"
+                    android:centerY="468"
+                    android:endColor="#002A3444"
+                    android:gradientRadius="128"
+                    android:startColor="#552A3444"
+                    android:type="radial" />
+            </aapt:attr>
+        </path>
+    </group>
+    <group
+        android:pivotX="350"
+        android:pivotY="470"
+        android:rotation="-13">
+        <path
+            android:pathData="M245,470 C245,456.7 292.0,446 350,446 C408.0,446 455,456.7 455,470 C455,483.3 408.0,494 350,494 C292.0,494 245,483.3 245,470 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:centerX="350"
+                    android:centerY="470"
+                    android:endColor="#002A3444"
+                    android:gradientRadius="141"
+                    android:startColor="#552A3444"
+                    android:type="radial" />
+            </aapt:attr>
+        </path>
+    </group>
+    <group
+        android:pivotX="470"
+        android:pivotY="480"
+        android:rotation="-13">
+        <path
+            android:pathData="M360,480 C360,465.6 409.2,454 470,454 C530.8,454 580,465.6 580,480 C580,494.4 530.8,506 470,506 C409.2,506 360,494.4 360,480 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:centerX="470"
+                    android:centerY="480"
+                    android:endColor="#002A3444"
+                    android:gradientRadius="148"
+                    android:startColor="#552A3444"
+                    android:type="radial" />
+            </aapt:attr>
+        </path>
+    </group>
+    <group
+        android:pivotX="580"
+        android:pivotY="435"
+        android:rotation="-13">
+        <path
+            android:pathData="M465,435 C465,421.7 516.5,411 580,411 C643.5,411 695,421.7 695,435 C695,448.3 643.5,459 580,459 C516.5,459 465,448.3 465,435 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:centerX="580"
+                    android:centerY="435"
+                    android:endColor="#002A3444"
+                    android:gradientRadius="155"
+                    android:startColor="#552A3444"
+                    android:type="radial" />
+            </aapt:attr>
+        </path>
+    </group>
+    <group
+        android:pivotX="690"
+        android:pivotY="440"
+        android:rotation="-13">
+        <path
+            android:pathData="M595,440 C595,427.8 637.5,418 690,418 C742.5,418 785,427.8 785,440 C785,452.2 742.5,462 690,462 C637.5,462 595,452.2 595,440 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:centerX="690"
                     android:centerY="440"
                     android:endColor="#002A3444"
-                    android:gradientRadius="34"
-                    android:startColor="#802A3444"
+                    android:gradientRadius="128"
+                    android:startColor="#552A3444"
+                    android:type="radial" />
+            </aapt:attr>
+        </path>
+    </group>
+    <group
+        android:pivotX="730"
+        android:pivotY="410"
+        android:rotation="-13">
+        <path
+            android:pathData="M675,410 C675,400.1 699.6,392 730,392 C760.4,392 785,400.1 785,410 C785,419.9 760.4,428 730,428 C699.6,428 675,419.9 675,410 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:centerX="730"
+                    android:centerY="410"
+                    android:endColor="#002A3444"
+                    android:gradientRadius="74"
+                    android:startColor="#552A3444"
                     android:type="radial" />
             </aapt:attr>
         </path>
