@@ -1,0 +1,51 @@
+name: apply-light-ui-fix2
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Apply patch and generate lane art
+        run: |
+          set -e
+          base64 -d <<'B64' | gunzip | git apply --whitespace=nowarn
+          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
+          B64
+          pip install pillow -q
+          cat > /tmp/draw_lane.py <<'PY'
+          from PIL import Image, ImageDraw, ImageFilter
+          W,H=1200,520
+          grad=Image.new('RGB',(W,H)); gd=ImageDraw.Draw(grad)
+          for y in range(H):
+              t=max(0.0,min(1.0,(y-250)/(H-250)))
+              gd.line([(0,y),(W,y)],fill=(round(232+(210-232)*t), round(239+(223-239)*t), round(247+(236-247)*t)))
+          mask=Image.new('L',(W,H),0); md=ImageDraw.Draw(mask)
+          pts=[(0,335),(150,318),(330,294),(520,268),(760,236),(980,222),(1200,242),(W,H),(0,H)]
+          md.polygon(pts,fill=255); mask=mask.filter(ImageFilter.GaussianBlur(9))
+          road=grad.convert('RGBA'); road.putalpha(mask)
+          canvas=Image.new('RGBA',(W,H),(0,0,0,0)); canvas.alpha_composite(road)
+          def line(d,pts,width,color): d.line(pts,fill=color,width=width,joint='curve')
+          sh=Image.new('RGBA',(W,H),(0,0,0,0)); sd=ImageDraw.Draw(sh)
+          line(sd,[(0,435),(335,404)],7,(150,168,192,130)); line(sd,[(955,376),(1200,422)],7,(150,168,192,130))
+          for a,b in [((335,470),(405,465)),((455,456),(518,452)),((565,443),(618,439))]: line(sd,[a,b],10,(150,168,192,120))
+          sh=sh.filter(ImageFilter.GaussianBlur(2.2)); canvas.alpha_composite(sh)
+          ln=Image.new('RGBA',(W,H),(0,0,0,0)); ld=ImageDraw.Draw(ln)
+          line(ld,[(0,432),(335,401)],6,(249,252,255,255)); line(ld,[(955,373),(1200,419)],6,(249,252,255,255))
+          for a,b in [((335,468),(405,463)),((455,454),(518,450)),((565,441),(618,437))]: line(ld,[a,b],8,(249,252,255,255))
+          canvas.alpha_composite(ln)
+          canvas.convert('RGBa').resize((600,260),Image.LANCZOS).convert('RGBA').save('/tmp/hero_lane_final.png',optimize=True)
+          PY
+          python3 /tmp/draw_lane.py
+          cp /tmp/hero_lane_final.png app/src/main/res/drawable-nodpi/hero_lane.png
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A app
+          git commit -m "对齐设计稿：柔和透视路面图、按钮底色与图标底块尺寸"
+          git push origin HEAD:main
