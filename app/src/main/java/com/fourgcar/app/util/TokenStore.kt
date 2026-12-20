@@ -85,11 +85,14 @@ class TokenStore(context: Context) {
     }
 
     fun saveCenterActionActive(active: Boolean) {
+        val editor = preferences.edit()
         if (active) {
-            preferences.edit().putBoolean(KEY_CENTER_ACTION_ACTIVE, true).apply()
-            return
+            editor.putBoolean(KEY_CENTER_ACTION_ACTIVE, true)
+        } else {
+            editor.remove(KEY_CENTER_ACTION_ACTIVE)
         }
-        clearCenterActionActive()
+        editor.putLong(KEY_ENGINE_RUNNING_UPDATED_AT, System.currentTimeMillis())
+        editor.apply()
     }
 
     fun isCenterActionActive(): Boolean {
@@ -97,7 +100,26 @@ class TokenStore(context: Context) {
     }
 
     fun clearCenterActionActive() {
-        preferences.edit().remove(KEY_CENTER_ACTION_ACTIVE).apply()
+        preferences.edit()
+            .remove(KEY_CENTER_ACTION_ACTIVE)
+            .remove(KEY_ENGINE_RUNNING_UPDATED_AT)
+            .apply()
+    }
+
+    fun saveEngineRunning(running: Boolean) {
+        saveCenterActionActive(running)
+    }
+
+    fun loadEngineRunning(): Boolean {
+        return isCenterActionActive()
+    }
+
+    fun loadEngineRunningUpdatedAt(): Long {
+        return preferences.getLong(KEY_ENGINE_RUNNING_UPDATED_AT, 0L)
+    }
+
+    fun clearEngineRunning() {
+        clearCenterActionActive()
     }
 
     fun saveLockPowerCutEnabled(enabled: Boolean) {
@@ -171,6 +193,7 @@ class TokenStore(context: Context) {
         private const val KEY_SAVED_PASSWORD = "saved_password"
         private const val KEY_SAVED_DEVICE_ID = "saved_device_id"
         private const val KEY_CENTER_ACTION_ACTIVE = "center_action_active"
+        private const val KEY_ENGINE_RUNNING_UPDATED_AT = "engine_running_updated_at"
         private const val KEY_PRIMARY_LOCK_SELECTION = "primary_lock_selection"
         private const val KEY_LOCK_POWER_CUT_ENABLED = "lock_power_cut_enabled"
         private const val KEY_VEHICLE_POWER_STATE = "vehicle_power_state"

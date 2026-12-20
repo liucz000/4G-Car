@@ -194,7 +194,14 @@ class MainActivity : AppCompatActivity() {
 
     private fun syncFromSharedState() {
         val selection = sanitizePrimaryLockSelection(tokenStore.loadPrimaryLockSelection())
-        val active = runtime?.engineRunning ?: tokenStore.isCenterActionActive()
+        val localActive = tokenStore.loadEngineRunning()
+        val localUpdatedAt = tokenStore.loadEngineRunningUpdatedAt()
+        val activeRuntime = runtime
+        if (activeRuntime != null && localUpdatedAt > activeRuntime.engineRunningUpdatedAt) {
+            activeRuntime.engineRunning = localActive
+            activeRuntime.engineRunningUpdatedAt = localUpdatedAt
+        }
+        val active = activeRuntime?.engineRunning ?: localActive
         val changed = selection != primaryLockSelection || active != centerActionActive
         primaryLockSelection = selection
         centerActionActive = active
@@ -600,7 +607,7 @@ class MainActivity : AppCompatActivity() {
         clearPendingWidgetAction()
         resetDeviceSession()
         tokenStore.clearLoginSession()
-        tokenStore.clearCenterActionActive()
+        tokenStore.clearEngineRunning()
         clearWidgetStateAfterLogout()
         appendLog("已退出账号")
         devicePromptShowing = false
@@ -669,6 +676,8 @@ class MainActivity : AppCompatActivity() {
         vehicleCode = device?.code?.trim().orEmpty()
         captureServerConfigSnapshot(device)
         runtime = RelayRuntimeFactory.build(device, userCode, VendorConfig.DEFAULT_SID)
+        runtime?.engineRunning = tokenStore.loadEngineRunning()
+        runtime?.engineRunningUpdatedAt = tokenStore.loadEngineRunningUpdatedAt()
         loadWindowTimings(devId)
         syncInitialAirconStateFromConfig()
 
@@ -812,7 +821,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupCenterActionButton() {
-        centerActionActive = tokenStore.isCenterActionActive()
+        centerActionActive = tokenStore.loadEngineRunning()
+        runtime?.engineRunning = centerActionActive
+        runtime?.engineRunningUpdatedAt = tokenStore.loadEngineRunningUpdatedAt()
         applyCenterActionState()
         btnStartStop.setOnClickListener { toggleCenterActionState() }
         btnStartStop.setOnLongClickListener(null)
@@ -921,14 +932,16 @@ class MainActivity : AppCompatActivity() {
             failurePrefix = if (start) "启动失败" else "熄火失败",
             onSuccess = {
                 centerActionActive = start
+                runtime?.engineRunning = start
                 if (start) {
                     applyPrimaryLockSelection(PRIMARY_LOCK_SELECTION_UNLOCK)
-                    tokenStore.saveCenterActionActive(true)
+                    tokenStore.saveEngineRunning(true)
                     tokenStore.saveVehiclePowerState(true)
                 } else {
-                    tokenStore.clearCenterActionActive()
+                    tokenStore.saveEngineRunning(false)
                     tokenStore.saveVehiclePowerState(false)
                 }
+                runtime?.engineRunningUpdatedAt = tokenStore.loadEngineRunningUpdatedAt()
                 updateVehicleStatusViews(null)
                 applyCenterActionState()
                 refreshWidgetFromState()
@@ -1087,11 +1100,8 @@ class MainActivity : AppCompatActivity() {
             return
         }
         centerActionActive = running
-        if (running) {
-            tokenStore.saveCenterActionActive(true)
-        } else {
-            tokenStore.clearCenterActionActive()
-        }
+        tokenStore.saveEngineRunning(running)
+        runtime?.engineRunningUpdatedAt = tokenStore.loadEngineRunningUpdatedAt()
         applyCenterActionState()
     }
 
