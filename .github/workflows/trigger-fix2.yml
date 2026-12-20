@@ -1,0 +1,15 @@
+name: trigger-fix2
+on:
+  push:
+    branches: [light-ui-fix2]
+permissions:
+  actions: write
+  contents: read
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh workflow run apply-light-ui-fix2.yml --ref light-ui-fix2
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
