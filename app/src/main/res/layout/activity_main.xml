@@ -168,7 +168,7 @@
                 android:layout_height="194dp"
                 android:background="@drawable/bg_main_card"
                 android:clipToOutline="true"
-                android:elevation="4dp">
+                android:elevation="6dp">
 
                 <View
                     android:layout_width="match_parent"
@@ -226,7 +226,8 @@
                     app:layout_constraintStart_toStartOf="parent"
                     app:layout_constraintTop_toTopOf="parent"
                     app:rippleColor="@android:color/transparent"
-                    app:strokeWidth="0dp"
+                    app:strokeColor="#E5EAF2"
+                    app:strokeWidth="1dp"
                     tools:text="解锁" />
 
                 <com.google.android.material.button.MaterialButton
@@ -255,7 +256,8 @@
                     app:layout_constraintStart_toEndOf="@id/guideCenter"
                     app:layout_constraintTop_toTopOf="parent"
                     app:rippleColor="@android:color/transparent"
-                    app:strokeWidth="0dp"
+                    app:strokeColor="#E5EAF2"
+                    app:strokeWidth="1dp"
                     tools:text="关锁" />
 
                 <com.google.android.material.button.MaterialButton
@@ -285,7 +287,8 @@
                     app:layout_constraintStart_toStartOf="parent"
                     app:layout_constraintTop_toBottomOf="@id/btnRelay1"
                     app:rippleColor="@android:color/transparent"
-                    app:strokeWidth="0dp"
+                    app:strokeColor="#E5EAF2"
+                    app:strokeWidth="1dp"
                     tools:text="升窗" />
 
                 <com.google.android.material.button.MaterialButton
@@ -315,7 +318,8 @@
                     app:layout_constraintStart_toEndOf="@id/guideCenter"
                     app:layout_constraintTop_toBottomOf="@id/btnRelay2"
                     app:rippleColor="@android:color/transparent"
-                    app:strokeWidth="0dp"
+                    app:strokeColor="#E5EAF2"
+                    app:strokeWidth="1dp"
                     tools:text="降窗" />
 
                 <LinearLayout
@@ -393,7 +397,8 @@
                 app:iconSize="20dp"
                 app:iconTint="@color/relay_tile_text"
                 app:rippleColor="@android:color/transparent"
-                app:strokeWidth="0dp" />
+                app:strokeColor="#E5EAF2"
+                app:strokeWidth="1dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnWash"
@@ -415,7 +420,8 @@
                 app:iconSize="20dp"
                 app:iconTint="@color/relay_tile_text"
                 app:rippleColor="@android:color/transparent"
-                app:strokeWidth="0dp" />
+                app:strokeColor="#E5EAF2"
+                app:strokeWidth="1dp" />
 
             <LinearLayout
                 android:layout_width="0dp"

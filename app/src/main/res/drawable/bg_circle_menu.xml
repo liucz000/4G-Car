@@ -2,15 +2,18 @@
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_pressed="true">
         <shape android:shape="oval">
-            <solid android:color="#C8D2E0" />
+            <solid android:color="#E8EDF5" />
+            <stroke
+                android:width="1dp"
+                android:color="#DCE3EE" />
         </shape>
     </item>
     <item>
         <shape android:shape="oval">
-            <solid android:color="#D6DDE8" />
+            <solid android:color="#FFFFFF" />
             <stroke
                 android:width="1dp"
-                android:color="#C7D0DD" />
+                android:color="#E5EAF2" />
         </shape>
     </item>
 </selector>

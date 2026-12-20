@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="screen_surface">#EAECEF</color>
+    <color name="screen_surface">#F5F7FB</color>
     <color name="screen_on_surface">#101828</color>
     <color name="control_surface">#E8F1FF</color>
     <color name="control_text_primary">#1A1A1A</color>
@@ -17,12 +17,12 @@
     <color name="miuix_text_secondary">#7C8598</color>
     <color name="miuix_success">#12B76A</color>
     <color name="miuix_error">#E94634</color>
-    <color name="relay_tile_bg">#E0EAFA</color>
-    <color name="relay_tile_bg_pressed">#C8DCF7</color>
-    <color name="relay_tile_bg_active">#D4E4FB</color>
-    <color name="relay_tile_bg_disabled">#E6EAF1</color>
-    <color name="relay_tile_text">#2F6BFF</color>
-    <color name="relay_tile_text_pressed">#1D56E0</color>
-    <color name="relay_tile_text_muted">#8FA5CE</color>
-    <color name="page_bg">#EAECEF</color>
+    <color name="relay_tile_bg">#FFFFFF</color>
+    <color name="relay_tile_bg_pressed">#EEF4FF</color>
+    <color name="relay_tile_bg_active">#EAF3FF</color>
+    <color name="relay_tile_bg_disabled">#F1F3F7</color>
+    <color name="relay_tile_text">#344054</color>
+    <color name="relay_tile_text_pressed">#1D4ED8</color>
+    <color name="relay_tile_text_muted">#98A2B3</color>
+    <color name="page_bg">#F5F7FB</color>
 </resources>
