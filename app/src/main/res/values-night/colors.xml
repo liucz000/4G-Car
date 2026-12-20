@@ -18,7 +18,7 @@
     <color name="miuix_success">#12B76A</color>
     <color name="miuix_error">#E94634</color>
     <color name="relay_tile_bg">#E8F1FF</color>
-    <color name="relay_tile_bg_pressed">#CFE3FF</color>
+    <color name="relay_tile_bg_pressed">#C8DCF7</color>
     <color name="relay_tile_bg_active">#D3E4FF</color>
     <color name="relay_tile_bg_disabled">#E6EAF1</color>
     <color name="relay_tile_text">#2F6BFF</color>

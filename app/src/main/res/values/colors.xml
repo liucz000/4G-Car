@@ -17,9 +17,9 @@
     <color name="miuix_text_secondary">#7C8598</color>
     <color name="miuix_success">#12B76A</color>
     <color name="miuix_error">#E94634</color>
-    <color name="relay_tile_bg">#EAF2FF</color>
-    <color name="relay_tile_bg_pressed">#CFE3FF</color>
-    <color name="relay_tile_bg_active">#D5E5FF</color>
+    <color name="relay_tile_bg">#E0EAFA</color>
+    <color name="relay_tile_bg_pressed">#C8DCF7</color>
+    <color name="relay_tile_bg_active">#D4E4FB</color>
     <color name="relay_tile_bg_disabled">#E6EAF1</color>
     <color name="relay_tile_text">#2F6BFF</color>
     <color name="relay_tile_text_pressed">#1D56E0</color>

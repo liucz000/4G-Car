@@ -1454,9 +1454,9 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val compact = button.id == R.id.btnRelay7 || button.id == R.id.btnWash
-        val tileSize = dp(if (compact) 24 else 30)
-        val iconSize = dp(if (compact) 14 else 18)
-        val corner = dp(if (compact) 8 else 10).toFloat()
+        val tileSize = dp(if (compact) 26 else 40)
+        val iconSize = dp(if (compact) 15 else 22)
+        val corner = dp(if (compact) 8 else 13).toFloat()
         val tile = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = corner
@@ -2814,9 +2814,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
-        private val COLOR_RELAY_ON = Color.parseColor("#D5E5FF")
-        private val COLOR_RELAY_OFF = Color.parseColor("#EAF2FF")
-        private val COLOR_RELAY_PRESSED = Color.parseColor("#CFE3FF")
+        private val COLOR_RELAY_ON = Color.parseColor("#D4E4FB")
+        private val COLOR_RELAY_OFF = Color.parseColor("#E0EAFA")
+        private val COLOR_RELAY_PRESSED = Color.parseColor("#C8DCF7")
         private val COLOR_RELAY_DISABLED = Color.parseColor("#E6EAF1")
         private val COLOR_RELAY_TEXT_DARK = Color.parseColor("#2F6BFF")
         private val COLOR_RELAY_TEXT_MUTED = Color.parseColor("#2F6BFF")
@@ -2834,7 +2834,7 @@ class MainActivity : AppCompatActivity() {
         private val COLOR_SURFACE = Color.parseColor("#E4E9F1")
         private val COLOR_CENTER_ACTION_ACTIVE_TEXT = Color.parseColor("#FFFFFF")
         private val COLOR_CENTER_ACTION_DIVIDER = Color.parseColor("#FFFFFF")
-        private val COLOR_ICON_TILE = Color.parseColor("#CBDEFC")
+        private val COLOR_ICON_TILE = Color.parseColor("#C7D9F1")
         private val COLOR_CENTER_ACTION_DIVIDER_ACTIVE = Color.parseColor("#E6F0FF")
 
         private const val CHANNEL_ACTION_TIMEOUT_MS = 6000L
