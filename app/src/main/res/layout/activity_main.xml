@@ -169,18 +169,15 @@
 
                 <View
                     android:layout_width="match_parent"
-                    android:layout_height="116dp"
+                    android:layout_height="140dp"
                     android:layout_gravity="bottom"
-                    android:layout_marginStart="16dp"
-                    android:layout_marginEnd="16dp"
                     android:background="@drawable/hero_lane_lines" />
 
                 <ImageView
                     android:id="@+id/ivHeroCar"
-                    android:layout_width="300dp"
-                    android:layout_height="156dp"
+                    android:layout_width="236dp"
+                    android:layout_height="134dp"
                     android:layout_gravity="center"
-                    android:layout_marginTop="2dp"
                     android:contentDescription="@null"
                     android:scaleType="fitCenter"
                     android:src="@drawable/hero_car" />
@@ -220,7 +217,6 @@
                     app:iconGravity="textTop"
                     app:iconPadding="6dp"
                     app:iconSize="26dp"
-                    app:iconTint="@color/relay_tile_text"
                     app:layout_constraintEnd_toStartOf="@id/guideCenter"
                     app:layout_constraintStart_toStartOf="parent"
                     app:layout_constraintTop_toTopOf="parent"
@@ -249,7 +245,6 @@
                     app:iconGravity="textTop"
                     app:iconPadding="6dp"
                     app:iconSize="26dp"
-                    app:iconTint="@color/relay_tile_text"
                     app:layout_constraintEnd_toEndOf="parent"
                     app:layout_constraintStart_toEndOf="@id/guideCenter"
                     app:layout_constraintTop_toTopOf="parent"
@@ -279,7 +274,6 @@
                     app:iconGravity="textTop"
                     app:iconPadding="6dp"
                     app:iconSize="26dp"
-                    app:iconTint="@color/relay_tile_text"
                     app:layout_constraintEnd_toStartOf="@id/guideCenter"
                     app:layout_constraintStart_toStartOf="parent"
                     app:layout_constraintTop_toBottomOf="@id/btnRelay1"
@@ -309,7 +303,6 @@
                     app:iconGravity="textTop"
                     app:iconPadding="6dp"
                     app:iconSize="26dp"
-                    app:iconTint="@color/relay_tile_text"
                     app:layout_constraintEnd_toEndOf="parent"
                     app:layout_constraintStart_toEndOf="@id/guideCenter"
                     app:layout_constraintTop_toBottomOf="@id/btnRelay2"

@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.view.ContextThemeWrapper
 import android.os.Bundle
 import android.os.Handler
@@ -1165,7 +1166,7 @@ class MainActivity : AppCompatActivity() {
         if (button is MaterialButton) {
             button.strokeWidth = 0
             button.rippleColor = ColorStateList.valueOf(Color.TRANSPARENT)
-            button.iconTint = ColorStateList.valueOf(textColor)
+            button.iconTint = null
         }
     }
 
@@ -1448,7 +1449,32 @@ class MainActivity : AppCompatActivity() {
         if (button !is MaterialButton) {
             return
         }
-        button.icon = if (resId == 0) null else ContextCompat.getDrawable(this, resId)
+        if (resId == 0) {
+            button.icon = null
+            return
+        }
+        val compact = button.id == R.id.btnRelay7 || button.id == R.id.btnWash
+        val tileSize = dp(if (compact) 34 else 40)
+        val iconSize = dp(if (compact) 18 else 22)
+        val corner = dp(if (compact) 10 else 13).toFloat()
+        val tile = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = corner
+            setColor(COLOR_ICON_TILE)
+            setSize(tileSize, tileSize)
+        }
+        val icon = ContextCompat.getDrawable(this, resId)?.mutate()
+        icon?.setTint(COLOR_RELAY_TEXT_DARK)
+        val layer = LayerDrawable(arrayOf(tile, icon)).apply {
+            setLayerHeight(0, tileSize)
+            setLayerWidth(0, tileSize)
+            setLayerHeight(1, iconSize)
+            setLayerWidth(1, iconSize)
+            setLayerGravity(1, android.view.Gravity.CENTER)
+        }
+        button.icon = layer
+        button.iconSize = tileSize
+        button.iconTint = null
     }
 
     private fun iconForFunction(binding: Int): Int {
@@ -2808,6 +2834,7 @@ class MainActivity : AppCompatActivity() {
         private val COLOR_SURFACE = Color.parseColor("#E4E9F1")
         private val COLOR_CENTER_ACTION_ACTIVE_TEXT = Color.parseColor("#FFFFFF")
         private val COLOR_CENTER_ACTION_DIVIDER = Color.parseColor("#FFFFFF")
+        private val COLOR_ICON_TILE = Color.parseColor("#D3E4FF")
         private val COLOR_CENTER_ACTION_DIVIDER_ACTIVE = Color.parseColor("#E6F0FF")
 
         private const val CHANNEL_ACTION_TIMEOUT_MS = 6000L
