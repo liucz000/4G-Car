@@ -1,0 +1,298 @@
+name: Apply dark tech theme
+
+on:
+  push:
+    branches: [ dark-tech-apply ]
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Apply dark tech theme patch
+        run: |
+          cat > /tmp/apply_dark_theme.py <<'PATCH'
+          #!/usr/bin/env python3
+          # -*- coding: utf-8 -*-
+          """把 4G-Car 主页改为深色科技风：深空蓝背景 + 青色光带/网格、放大车模、去除圆形光晕。"""
+          import os
+          import sys
+
+          ROOT = sys.argv[1] if len(sys.argv) > 1 else "."
+          RES = os.path.join(ROOT, "app/src/main/res")
+          KT = os.path.join(ROOT, "app/src/main/java/com/fourgcar/app/MainActivity.kt")
+
+
+          def write(rel_path, content):
+              path = os.path.join(ROOT, rel_path)
+              with open(path, "w", encoding="utf-8", newline="\n") as f:
+                  f.write(content)
+
+
+          def patch(rel_path, old, new, count=1):
+              path = os.path.join(ROOT, rel_path)
+              with open(path, "r", encoding="utf-8") as f:
+                  text = f.read()
+              actual = text.count(old)
+              if actual != count:
+                  raise SystemExit(f"patch failed in {rel_path}: expected {count} occurrence(s), found {actual} for: {old[:80]!r}")
+              text = text.replace(old, new)
+              with open(path, "w", encoding="utf-8", newline="") as f:
+                  f.write(text)
+
+
+          # ---------- 1. 颜色资源（日间/夜间都保持深色科技风） ----------
+          COLORS_XML = '''<?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="screen_surface">#08121E</color>
+              <color name="screen_on_surface">#F2F8FF</color>
+              <color name="control_surface">#D9112435</color>
+              <color name="control_text_primary">#EAF5FF</color>
+              <color name="control_stroke">#4D3E7C99</color>
+              <color name="panel_surface">#0E2233</color>
+              <color name="panel_stroke">#334B6B80</color>
+              <color name="control_fill">#112435</color>
+              <color name="control_fill_active">#16405A</color>
+              <color name="control_fill_disabled">#0C1C29</color>
+              <color name="control_outline">#334B6B80</color>
+              <color name="control_icon">#BFEAFF</color>
+              <color name="log_panel_surface">#0B1B29</color>
+              <color name="miuix_accent">#33D6F2</color>
+              <color name="miuix_text_secondary">#9CC2D6</color>
+              <color name="miuix_success">#34D399</color>
+          </resources>
+          '''
+          write("app/src/main/res/values/colors.xml", COLORS_XML)
+          write("app/src/main/res/values-night/colors.xml", COLORS_XML)
+
+          # ---------- 2. 主页布局：去掉光晕 View，放大车模 ----------
+          patch(
+              "app/src/main/res/layout/activity_main.xml",
+              '''                <View
+                              android:layout_width="match_parent"
+                              android:layout_height="match_parent"
+                              android:layout_margin="10dp"
+                              android:background="@drawable/bg_hero_glow" />
+
+          ''',
+              "",
+          )
+          patch(
+              "app/src/main/res/layout/activity_main.xml",
+              '''                <ImageView
+                              android:id="@+id/ivHeroCar"
+                              android:layout_width="262dp"
+                              android:layout_height="114dp"''',
+              '''                <ImageView
+                              android:id="@+id/ivHeroCar"
+                              android:layout_width="match_parent"
+                              android:layout_height="138dp"''',
+          )
+
+          # ---------- 3. 背景与控件 drawable ----------
+          write("app/src/main/res/drawable/bg_main_redesign.xml", '''<?xml version="1.0" encoding="utf-8"?>
+          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+              <item>
+                  <shape android:shape="rectangle">
+                      <gradient
+                          android:angle="270"
+                          android:centerColor="#0C1F31"
+                          android:endColor="#070F1A"
+                          android:startColor="#08121E" />
+                  </shape>
+              </item>
+              <item>
+                  <shape android:shape="rectangle">
+                      <gradient
+                          android:centerX="0.5"
+                          android:centerY="0.34"
+                          android:endColor="#000E7490"
+                          android:centerColor="#1F0E7490"
+                          android:gradientRadius="250dp"
+                          android:startColor="#4D14B8D4"
+                          android:type="radial" />
+                  </shape>
+              </item>
+              <item android:drawable="@drawable/bg_tech_lines" />
+          </layer-list>
+          ''')
+
+          write("app/src/main/res/drawable/bg_tech_lines.xml", '''<?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="360dp"
+              android:height="800dp"
+              android:viewportWidth="360"
+              android:viewportHeight="800">
+              <!-- 远处地平线光带 -->
+              <path
+                  android:pathData="M0,346 L360,343"
+                  android:strokeColor="#3322D3EE"
+                  android:strokeLineCap="round"
+                  android:strokeWidth="1" />
+              <!-- 透视网格：纵向 -->
+              <path
+                  android:pathData="M180,340 L-300,800 M180,340 L-80,800 M180,340 L20,800 M180,340 L95,800 M180,340 L145,800 M180,340 L215,800 M180,340 L265,800 M180,340 L340,800 M180,340 L440,800 M180,340 L660,800"
+                  android:strokeColor="#1F67E8F9"
+                  android:strokeWidth="0.6" />
+              <!-- 透视网格：横向 -->
+              <path
+                  android:pathData="M0,352 L360,352 M0,374 L360,374 M0,402 L360,402 M0,440 L360,440 M0,490 L360,490 M0,554 L360,554 M0,636 L360,636 M0,738 L360,738"
+                  android:strokeColor="#1A67E8F9"
+                  android:strokeWidth="0.6" />
+              <!-- 顶部光丝 -->
+              <path
+                  android:pathData="M210,56 L360,8 M250,118 L360,86 M150,36 L20,0"
+                  android:strokeColor="#1FFFFFFF"
+                  android:strokeLineCap="round"
+                  android:strokeWidth="0.8" />
+          </vector>
+          ''')
+
+          write("app/src/main/res/drawable/voltage_chip_background.xml", '''<?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android"
+              android:shape="rectangle">
+              <corners android:radius="999dp" />
+              <gradient
+                  android:angle="0"
+                  android:endColor="#6610283C"
+                  android:startColor="#661A6D8A" />
+              <stroke
+                  android:width="1dp"
+                  android:color="#8033D6F2" />
+          </shape>
+          ''')
+
+          write("app/src/main/res/drawable/bg_status_pill.xml", '''<?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android"
+              android:shape="rectangle">
+              <corners android:radius="999dp" />
+              <solid android:color="#99132840" />
+              <stroke
+                  android:width="1dp"
+                  android:color="#4D33D6F2" />
+          </shape>
+          ''')
+
+          write("app/src/main/res/drawable/bg_center_action.xml", '''<?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android"
+              android:shape="oval">
+              <gradient
+                  android:angle="315"
+                  android:endColor="#0B1F2F"
+                  android:startColor="#1E465C"
+                  android:type="linear" />
+              <stroke
+                  android:width="1.5dp"
+                  android:color="#8067E8FF" />
+          </shape>
+          ''')
+
+          write("app/src/main/res/drawable/bg_center_action_active.xml", '''<?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android"
+              android:shape="oval">
+              <gradient
+                  android:angle="315"
+                  android:endColor="#0E7490"
+                  android:startColor="#33D6F2"
+                  android:type="linear" />
+              <stroke
+                  android:width="1.5dp"
+                  android:color="#A6E9FBFF" />
+          </shape>
+          ''')
+
+          patch(
+              "app/src/main/res/drawable/bg_toolbar_menu_popup.xml",
+              '<solid android:color="#EAF7F8" />',
+              '<solid android:color="#0F2435" />',
+          )
+
+          # 圆形光晕已从主页移除，删除无用资源
+          glow = os.path.join(ROOT, "app/src/main/res/drawable/bg_hero_glow.xml")
+          if os.path.exists(glow):
+              os.remove(glow)
+
+          # ---------- 4. 主题弹窗背景 ----------
+          patch(
+              "app/src/main/res/values/themes.xml",
+              '<item name="android:colorBackground">#EAF7F8</item>',
+              '<item name="android:colorBackground">#0F2435</item>',
+          )
+
+          # ---------- 5. 桌面小组件保持浅色，固定其两处颜色引用 ----------
+          patch(
+              "app/src/main/res/layout/widget_relay_control.xml",
+              'android:textColor="@color/control_text_primary"',
+              'android:textColor="#1A1A1A"',
+          )
+          patch(
+              "app/src/main/res/layout/widget_relay_control.xml",
+              'android:textColor="@color/miuix_text_secondary"',
+              'android:textColor="#7A7F87"',
+          )
+
+          # ---------- 6. MainActivity：状态栏/导航栏与运行时配色 ----------
+          patch(
+              KT,
+              '        window.statusBarColor = Color.parseColor("#D8E5F1")\n        window.navigationBarColor = Color.parseColor("#FFFFFF")',
+              '        window.statusBarColor = Color.parseColor("#08121E")\n        window.navigationBarColor = Color.parseColor("#070F1A")',
+          )
+          patch(KT, "insetsController.isAppearanceLightStatusBars = true", "insetsController.isAppearanceLightStatusBars = false")
+          patch(KT, "insetsController.isAppearanceLightNavigationBars = true", "insetsController.isAppearanceLightNavigationBars = false")
+
+          OLD_CONST = '''        private val COLOR_RELAY_ON = Color.parseColor("#EAF1FF")
+                    private val COLOR_RELAY_OFF = Color.parseColor("#FFFFFF")
+                    private val COLOR_RELAY_DISABLED = Color.parseColor("#F2F3F5")
+                    private val COLOR_RELAY_TEXT_DARK = Color.parseColor("#1A1A1A")
+                    private val COLOR_RELAY_TEXT_MUTED = Color.parseColor("#5B6472")
+                    private val COLOR_RELAY_TEXT_WARNING = Color.parseColor("#8A5A00")
+                    private val COLOR_RELAY_STROKE_ON = Color.parseColor("#663482FF")
+                    private val COLOR_RELAY_STROKE_OFF = Color.parseColor("#14000000")
+                    private val COLOR_RELAY_STROKE_DISABLED = Color.parseColor("#0F000000")
+                    private val COLOR_RELAY_UNKNOWN = Color.parseColor("#FFF5E6")
+                    private val COLOR_RELAY_STROKE_WARNING = Color.parseColor("#F0CE9A")
+                    private val COLOR_STATUS_ON = Color.parseColor("#12B76A")
+                    private val COLOR_STATUS_OFF = Color.parseColor("#8A9299")
+                    private val COLOR_SURFACE = Color.parseColor("#F7F7F7")
+                    private val COLOR_CENTER_ACTION_ACTIVE_TEXT = Color.parseColor("#FFFFFF")
+                    private val COLOR_CENTER_ACTION_DIVIDER = Color.parseColor("#E5E7EB")
+                    private val COLOR_CENTER_ACTION_DIVIDER_ACTIVE = Color.parseColor("#66FFFFFF")'''
+
+          NEW_CONST = '''        private val COLOR_RELAY_ON = Color.parseColor("#1D4A63")
+                    private val COLOR_RELAY_OFF = Color.parseColor("#D9112435")
+                    private val COLOR_RELAY_DISABLED = Color.parseColor("#0C1C29")
+                    private val COLOR_RELAY_TEXT_DARK = Color.parseColor("#F2F8FF")
+                    private val COLOR_RELAY_TEXT_MUTED = Color.parseColor("#D6ECF8")
+                    private val COLOR_RELAY_TEXT_WARNING = Color.parseColor("#FFD166")
+                    private val COLOR_RELAY_STROKE_ON = Color.parseColor("#A633D6F2")
+                    private val COLOR_RELAY_STROKE_OFF = Color.parseColor("#593E7C99")
+                    private val COLOR_RELAY_STROKE_DISABLED = Color.parseColor("#333E7C99")
+                    private val COLOR_RELAY_UNKNOWN = Color.parseColor("#3A3218")
+                    private val COLOR_RELAY_STROKE_WARNING = Color.parseColor("#B08A3E")
+                    private val COLOR_STATUS_ON = Color.parseColor("#4ADE80")
+                    private val COLOR_STATUS_OFF = Color.parseColor("#9FC4D8")
+                    private val COLOR_SURFACE = Color.parseColor("#08121E")
+                    private val COLOR_CENTER_ACTION_ACTIVE_TEXT = Color.parseColor("#FFFFFF")
+                    private val COLOR_CENTER_ACTION_DIVIDER = Color.parseColor("#59D8F2")
+                    private val COLOR_CENTER_ACTION_DIVIDER_ACTIVE = Color.parseColor("#99FFFFFF")'''
+          patch(KT, OLD_CONST, NEW_CONST)
+
+          print("dark theme patch applied OK")
+          PATCH
+          python3 /tmp/apply_dark_theme.py .
+
+      - name: Commit and push to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "主页改为深色科技风：深空蓝背景与青色光带网格，去掉圆形光晕并放大车模"
+          git push origin HEAD:main
