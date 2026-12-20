@@ -334,7 +334,7 @@ class MainActivity : AppCompatActivity() {
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = Color.TRANSPARENT
-        window.navigationBarColor = Color.parseColor("#F5F7FB")
+        window.navigationBarColor = Color.parseColor("#F4F6FA")
 
         val insetsController =
             WindowCompat.getInsetsController(window, window.decorView)
@@ -2815,27 +2815,27 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
-        private val COLOR_RELAY_ON = Color.parseColor("#EAF3FF")
+        private val COLOR_RELAY_ON = Color.parseColor("#EAF2FF")
         private val COLOR_RELAY_OFF = Color.parseColor("#FFFFFF")
-        private val COLOR_RELAY_PRESSED = Color.parseColor("#EEF4FF")
-        private val COLOR_RELAY_DISABLED = Color.parseColor("#F1F3F7")
+        private val COLOR_RELAY_PRESSED = Color.parseColor("#F0F5FF")
+        private val COLOR_RELAY_DISABLED = Color.parseColor("#F2F4F7")
         private val COLOR_RELAY_TEXT_DARK = Color.parseColor("#344054")
         private val COLOR_RELAY_TEXT_MUTED = Color.parseColor("#344054")
-        private val COLOR_RELAY_TEXT_DISABLED = Color.parseColor("#98A2B3")
+        private val COLOR_RELAY_TEXT_DISABLED = Color.parseColor("#667085")
         private val COLOR_RELAY_PRESSED_TEXT = Color.parseColor("#1D4ED8")
         private val COLOR_RELAY_TEXT_WARNING = Color.parseColor("#8A5A00")
-        private val COLOR_RELAY_STROKE_ON = Color.parseColor("#C9DBF7")
-        private val COLOR_RELAY_STROKE_OFF = Color.parseColor("#E5EAF2")
+        private val COLOR_RELAY_STROKE_ON = Color.parseColor("#BFD3F5")
+        private val COLOR_RELAY_STROKE_OFF = Color.parseColor("#E2E8F0")
         private val COLOR_RELAY_STROKE_DISABLED = Color.TRANSPARENT
         private val COLOR_RELAY_UNKNOWN = Color.parseColor("#FFF5E6")
         private val COLOR_RELAY_STROKE_WARNING = Color.parseColor("#F0CE9A")
-        private val COLOR_STATUS_ON = Color.parseColor("#2FCB6C")
-        private val COLOR_STATUS_OFF = Color.parseColor("#A3ACBB")
-        private val COLOR_STATUS_WARN = Color.parseColor("#F59E0B")
-        private val COLOR_SURFACE = Color.parseColor("#F5F7FB")
+        private val COLOR_STATUS_ON = Color.parseColor("#067647")
+        private val COLOR_STATUS_OFF = Color.parseColor("#667085")
+        private val COLOR_STATUS_WARN = Color.parseColor("#B54708")
+        private val COLOR_SURFACE = Color.parseColor("#F4F6FA")
         private val COLOR_CENTER_ACTION_ACTIVE_TEXT = Color.parseColor("#FFFFFF")
         private val COLOR_CENTER_ACTION_DIVIDER = Color.parseColor("#FFFFFF")
-        private val COLOR_ICON_TILE = Color.parseColor("#E8F1FF")
+        private val COLOR_ICON_TILE = Color.parseColor("#EAF1FF")
         private val COLOR_CENTER_ACTION_DIVIDER_ACTIVE = Color.parseColor("#E6F0FF")
 
         private const val CHANNEL_ACTION_TIMEOUT_MS = 6000L

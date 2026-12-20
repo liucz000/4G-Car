@@ -47,8 +47,8 @@ class RelayControlWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
-        private const val COLOR_ONLINE = "#12B76A"
-        private const val COLOR_OFFLINE = "#9AA3AD"
+        private const val COLOR_ONLINE = "#067647"
+        private const val COLOR_OFFLINE = "#5B6577"
 
         @JvmStatic
         fun updateAllWidgets(context: Context, snapshot: RelayWidgetSnapshot) {
