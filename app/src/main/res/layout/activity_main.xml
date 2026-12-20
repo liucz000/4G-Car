@@ -328,6 +328,7 @@
                     android:layout_height="122dp"
                     android:background="@drawable/bg_center_action"
                     android:clickable="true"
+                    android:elevation="12dp"
                     android:focusable="true"
                     android:gravity="center"
                     android:orientation="vertical"
