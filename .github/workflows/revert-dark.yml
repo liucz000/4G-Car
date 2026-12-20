@@ -1,0 +1,25 @@
+name: Revert dark theme
+
+on:
+  push:
+    branches: [ revert-dark-theme ]
+
+permissions:
+  contents: write
+
+jobs:
+  revert:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Restore light theme
+        run: |
+          git checkout aa3e3c3f928ec938875d53a50110f899233ef946 -- app
+          git add -A
+          git commit -m "回退深色主题，恢复浅色界面（准备新版浅色 UI）"
+          git push origin HEAD:main
