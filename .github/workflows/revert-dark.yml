@@ -19,6 +19,8 @@ jobs:
 
       - name: Restore light theme
         run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout aa3e3c3f928ec938875d53a50110f899233ef946 -- app
           git add -A
           git commit -m "回退深色主题，恢复浅色界面（准备新版浅色 UI）"
