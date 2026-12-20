@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="360dp"
+    android:height="800dp"
+    android:viewportWidth="360"
+    android:viewportHeight="800">
+    <!-- 远处地平线光带 -->
+    <path
+        android:pathData="M0,346 L360,343"
+        android:strokeColor="#3322D3EE"
+        android:strokeLineCap="round"
+        android:strokeWidth="1" />
+    <!-- 透视网格：纵向 -->
+    <path
+        android:pathData="M180,340 L-300,800 M180,340 L-80,800 M180,340 L20,800 M180,340 L95,800 M180,340 L145,800 M180,340 L215,800 M180,340 L265,800 M180,340 L340,800 M180,340 L440,800 M180,340 L660,800"
+        android:strokeColor="#1F67E8F9"
+        android:strokeWidth="0.6" />
+    <!-- 透视网格：横向 -->
+    <path
+        android:pathData="M0,352 L360,352 M0,374 L360,374 M0,402 L360,402 M0,440 L360,440 M0,490 L360,490 M0,554 L360,554 M0,636 L360,636 M0,738 L360,738"
+        android:strokeColor="#1A67E8F9"
+        android:strokeWidth="0.6" />
+    <!-- 顶部光丝 -->
+    <path
+        android:pathData="M210,56 L360,8 M250,118 L360,86 M150,36 L20,0"
+        android:strokeColor="#1FFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="0.8" />
+</vector>

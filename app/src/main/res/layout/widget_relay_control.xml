@@ -24,7 +24,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="未绑定设备"
-            android:textColor="@color/control_text_primary"
+            android:textColor="#1A1A1A"
             android:textSize="16sp"
             android:textStyle="bold" />
 
@@ -67,7 +67,7 @@
             android:paddingEnd="7dp"
             android:paddingBottom="2dp"
             android:text="未知"
-            android:textColor="@color/miuix_text_secondary"
+            android:textColor="#7A7F87"
             android:textSize="9sp" />
     </LinearLayout>
 
