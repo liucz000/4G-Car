@@ -1,5 +1,8 @@
 name: apply-light-ui-fix2
-on: workflow_dispatch
+on:
+  push:
+    branches: [light-ui-fix2]
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
