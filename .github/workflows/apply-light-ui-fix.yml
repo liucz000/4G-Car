@@ -1,0 +1,31 @@
+name: Apply light UI fix to main
+
+on:
+  push:
+    branches: [ light-ui-fix ]
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Apply UI fix patch and push to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cat > /tmp/lightui2.b64 <<'B64'
+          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
+          B64
+          base64 -d /tmp/lightui2.b64 | gunzip > /tmp/lightui2.patch
+          git apply --whitespace=nowarn /tmp/lightui2.patch
+          git add -A app
+          git commit -m "修正车模透视车道背景，给控制按钮图标加圆角底块"
+          git push origin HEAD:main
