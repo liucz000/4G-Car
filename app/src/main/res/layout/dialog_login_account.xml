@@ -11,7 +11,7 @@
         android:layout_height="wrap_content"
         android:gravity="center"
         android:text="login"
-        android:textColor="#0F172A"
+        android:textColor="#F2F8FF"
         android:textSize="20sp"
         android:textStyle="bold" />
 
@@ -24,8 +24,8 @@
         android:background="@drawable/dialog_input_background"
         android:hint="手机号"
         android:inputType="phone"
-        android:textColor="#0F172A"
-        android:textColorHint="#94A3B8" />
+        android:textColor="#F2F8FF"
+        android:textColorHint="#6F93A8" />
 
     <EditText
         android:id="@+id/etDialogPassword"
@@ -35,8 +35,8 @@
         android:background="@drawable/dialog_input_background"
         android:hint="密码"
         android:inputType="textPassword"
-        android:textColor="#0F172A"
-        android:textColorHint="#94A3B8" />
+        android:textColor="#F2F8FF"
+        android:textColorHint="#6F93A8" />
 
     <Button
         android:id="@+id/btnDialogConfirm"

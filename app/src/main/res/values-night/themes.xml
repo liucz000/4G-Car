@@ -1,6 +1,81 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
   <style name="Base.AppTheme" parent="Theme.Material3.DayNight.NoActionBar">
+    <item name="android:windowBackground">@color/screen_surface</item>
+    <item name="android:statusBarColor">@color/screen_surface</item>
+    <item name="android:navigationBarColor">@color/log_panel_surface</item>
+    <item name="android:windowLightStatusBar">false</item>
+    <item name="android:windowLightNavigationBar">false</item>
+    <item name="android:colorBackground">@color/screen_surface</item>
+    <item name="colorBackground">@color/screen_surface</item>
+    <item name="colorOnBackground">@color/screen_on_surface</item>
+    <item name="colorPrimary">@color/miuix_accent</item>
+    <item name="colorOnPrimary">#06222E</item>
+    <item name="colorPrimaryContainer">@color/control_fill_active</item>
+    <item name="colorOnPrimaryContainer">@color/control_text_primary</item>
+    <item name="colorSecondary">@color/miuix_accent</item>
+    <item name="colorOnSecondary">#06222E</item>
+    <item name="colorSecondaryContainer">@color/control_fill_active</item>
+    <item name="colorOnSecondaryContainer">@color/control_text_primary</item>
+    <item name="colorSurface">@color/panel_surface</item>
+    <item name="colorOnSurface">@color/screen_on_surface</item>
+    <item name="colorSurfaceVariant">@color/control_fill</item>
+    <item name="colorOnSurfaceVariant">@color/miuix_text_secondary</item>
+    <item name="colorSurfaceContainerLow">@color/panel_surface</item>
+    <item name="colorSurfaceContainer">@color/panel_surface</item>
+    <item name="colorSurfaceContainerHigh">@color/panel_surface</item>
+    <item name="colorSurfaceContainerHighest">@color/panel_surface</item>
+    <item name="colorOutline">@color/control_outline</item>
+    <item name="colorOutlineVariant">@color/control_outline</item>
+    <item name="colorControlNormal">@color/miuix_text_secondary</item>
+    <item name="colorControlActivated">@color/miuix_accent</item>
+    <item name="colorError">#FF6B6B</item>
+    <item name="android:textColorPrimary">@color/screen_on_surface</item>
+    <item name="android:textColorSecondary">@color/miuix_text_secondary</item>
+    <item name="android:textColorHint">#6F93A8</item>
+    <item name="alertDialogTheme">@style/RelayDarkDialog</item>
+    <item name="materialAlertDialogTheme">@style/RelayDarkDialog</item>
+  </style>
+
+  <style name="RelayDarkDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+    <item name="colorSurface">@color/panel_surface</item>
+    <item name="colorSurfaceContainer">@color/panel_surface</item>
+    <item name="colorSurfaceContainerHigh">@color/panel_surface</item>
+    <item name="colorSurfaceContainerHighest">@color/panel_surface</item>
+    <item name="colorOnSurface">@color/screen_on_surface</item>
+    <item name="colorOnSurfaceVariant">@color/miuix_text_secondary</item>
+    <item name="colorPrimary">@color/miuix_accent</item>
+    <item name="colorOnPrimary">#06222E</item>
+    <item name="colorControlNormal">@color/miuix_text_secondary</item>
+    <item name="colorControlActivated">@color/miuix_accent</item>
+    <item name="android:textColorPrimary">@color/screen_on_surface</item>
+    <item name="android:textColorSecondary">@color/miuix_text_secondary</item>
+    <item name="colorBackgroundFloating">@color/panel_surface</item>
   </style>
 
   <style name="AppTheme" parent="Base.AppTheme" />
+
+  <style name="ThemeOverlay.RelayDemo.Toolbar" parent="ThemeOverlay.AppCompat.Light">
+    <item name="colorControlNormal">@color/screen_on_surface</item>
+    <item name="android:textColorPrimary">@color/screen_on_surface</item>
+  </style>
+
+  <style name="ThemeOverlay.RelayDemo.ToolbarPopup" parent="ThemeOverlay.AppCompat.Light">
+    <item name="android:colorBackground">#0F2435</item>
+    <item name="android:windowBackground">@drawable/bg_toolbar_menu_popup</item>
+    <item name="android:textColorPrimary">@color/screen_on_surface</item>
+    <item name="android:textColorSecondary">@color/control_text_primary</item>
+    <item name="colorControlNormal">@color/screen_on_surface</item>
+    <item name="actionOverflowMenuStyle">@style/Widget.RelayDemo.OverflowMenu</item>
+    <item name="android:dropDownListViewStyle">@style/Widget.RelayDemo.DropDownListView</item>
+  </style>
+
+  <style name="Widget.RelayDemo.OverflowMenu" parent="Widget.AppCompat.PopupMenu.Overflow">
+    <item name="android:popupBackground">@drawable/bg_toolbar_menu_popup</item>
+  </style>
+
+  <style name="Widget.RelayDemo.DropDownListView" parent="Widget.AppCompat.ListView.DropDown">
+    <item name="android:listSelector">@drawable/bg_toolbar_menu_item_selector</item>
+    <item name="android:divider">@android:color/transparent</item>
+    <item name="android:dividerHeight">0dp</item>
+  </style>
 </resources>

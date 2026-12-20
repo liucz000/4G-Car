@@ -11,7 +11,7 @@
         android:layout_height="wrap_content"
         android:gravity="center"
         android:text="选择设备"
-        android:textColor="#0F172A"
+        android:textColor="#F2F8FF"
         android:textSize="20sp"
         android:textStyle="bold" />
 
@@ -22,7 +22,7 @@
         android:layout_marginTop="8dp"
         android:gravity="center"
         android:text="请选择要绑定的设备"
-        android:textColor="#64748B"
+        android:textColor="#9CC2D6"
         android:textSize="13sp" />
 
     <ListView
@@ -30,7 +30,7 @@
         android:layout_width="match_parent"
         android:layout_height="220dp"
         android:layout_marginTop="10dp"
-        android:divider="#E2E8F0"
+        android:divider="#334B6B80"
         android:dividerHeight="1dp" />
 
     <Button

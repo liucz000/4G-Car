@@ -7,5 +7,5 @@
     android:paddingTop="14dp"
     android:paddingEnd="4dp"
     android:paddingBottom="14dp"
-    android:textColor="#0F172A"
+    android:textColor="#F2F8FF"
     android:textSize="16sp" />
