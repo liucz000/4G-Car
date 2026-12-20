@@ -1,34 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 蓝灰色柔光底：自上而下由浅蓝灰过渡到稍深的冷灰蓝 -->
     <item>
         <shape android:shape="rectangle">
             <gradient
                 android:angle="270"
-                android:centerColor="#F5F7FB"
-                android:endColor="#EEF3FA"
-                android:startColor="@color/white" />
+                android:startColor="#F3F7FC"
+                android:centerColor="#E9F0F8"
+                android:endColor="#DFE9F4" />
         </shape>
     </item>
+
+    <!-- 右上角淡粉色光晕 -->
     <item>
         <shape android:shape="rectangle">
             <gradient
+                android:type="radial"
                 android:centerX="0.98"
-                android:centerY="0.04"
-                android:gradientRadius="420dp"
-                android:startColor="#24F2C9CE"
-                android:endColor="#00F2C9CE"
-                android:type="radial" />
+                android:centerY="0.02"
+                android:gradientRadius="460dp"
+                android:startColor="#5CF6C7D9"
+                android:centerColor="#22F6C7D9"
+                android:endColor="#00F6C7D9" />
         </shape>
     </item>
+
+    <!-- 左下角淡蓝色光晕 -->
     <item>
         <shape android:shape="rectangle">
             <gradient
+                android:type="radial"
                 android:centerX="0.02"
-                android:centerY="0.86"
-                android:gradientRadius="400dp"
-                android:startColor="#22B9D6F8"
-                android:endColor="#00B9D6F8"
-                android:type="radial" />
+                android:centerY="1.0"
+                android:gradientRadius="460dp"
+                android:startColor="#66BFD9FF"
+                android:centerColor="#22BFD9FF"
+                android:endColor="#00BFD9FF" />
         </shape>
     </item>
 </layer-list>
