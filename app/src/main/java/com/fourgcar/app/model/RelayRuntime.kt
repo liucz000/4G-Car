@@ -17,7 +17,6 @@ class RelayRuntime(
     var rawVoltageValue: String? = null
     var keyPowerState: Int? = null
     var engineRunning: Boolean? = null
-    var engineRunningUpdatedAt: Long = 0L
     var washActive: Boolean? = null
     var onlineState: Int? = null
 

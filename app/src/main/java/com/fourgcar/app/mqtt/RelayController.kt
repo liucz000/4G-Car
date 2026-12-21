@@ -202,7 +202,6 @@ class RelayController(
                 val running = rawValue >= ENGINE_RUNNING_RAW_THRESHOLD
                 if (runtime.engineRunning != running) {
                     runtime.engineRunning = running
-                    runtime.engineRunningUpdatedAt = System.currentTimeMillis()
                     changed = true
                 }
             }

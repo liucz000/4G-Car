@@ -68,7 +68,7 @@ class RelayWidgetCommandExecutor(context: Context) {
             return executeStartStop(
                 runtime,
                 snapshot,
-                starting = !tokenStore.loadEngineRunning(),
+                starting = !tokenStore.isCenterActionActive(),
                 deviceCode = device?.code?.trim().orEmpty()
             )
         }
@@ -120,16 +120,14 @@ class RelayWidgetCommandExecutor(context: Context) {
             )
         }
 
-        runtime.engineRunning = starting
         if (starting) {
             tokenStore.savePrimaryLockSelection(0)
-            tokenStore.saveEngineRunning(true)
+            tokenStore.saveCenterActionActive(true)
             tokenStore.saveVehiclePowerState(true)
         } else {
-            tokenStore.saveEngineRunning(false)
+            tokenStore.clearCenterActionActive()
             tokenStore.saveVehiclePowerState(false)
         }
-        runtime.engineRunningUpdatedAt = tokenStore.loadEngineRunningUpdatedAt()
 
         val mqtt = MqttManager(
             VendorConfig.MQTT_URL,
