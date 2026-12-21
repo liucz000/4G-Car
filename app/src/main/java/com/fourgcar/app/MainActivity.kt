@@ -11,6 +11,7 @@ import android.view.ContextThemeWrapper
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.text.SpannableString
 import android.text.SpannableStringBuilder
 import android.text.Spanned
@@ -107,6 +108,8 @@ class MainActivity : AppCompatActivity() {
     private var deviceOfflineDialogShowing = false
     private var centerActionActive = false
     private var centerActionRunning = false
+    private var centerCommandTarget: Boolean? = null
+    private var centerCommandAt = 0L
     private var lockActionRunning = false
     private var primaryLockSelection = PRIMARY_LOCK_SELECTION_NONE
     private var currentDeviceId = ""
@@ -195,7 +198,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun syncFromSharedState() {
         val selection = sanitizePrimaryLockSelection(tokenStore.loadPrimaryLockSelection())
-        val active = runtime?.engineRunning ?: tokenStore.isCenterActionActive()
+        val active = currentCenterActionActive()
         val changed = selection != primaryLockSelection || active != centerActionActive
         primaryLockSelection = selection
         centerActionActive = active
@@ -206,6 +209,29 @@ class MainActivity : AppCompatActivity() {
                 bindRelayButtons()
             }
         }
+    }
+
+    private fun isCenterCommandGuardActive(): Boolean {
+        val target = centerCommandTarget ?: return false
+        if (SystemClock.elapsedRealtime() - centerCommandAt >= CENTER_COMMAND_GUARD_MS) {
+            centerCommandTarget = null
+            return false
+        }
+        return true
+    }
+
+    private fun currentCenterActionActive(): Boolean {
+        if (isCenterCommandGuardActive()) {
+            return centerCommandTarget == true
+        }
+        return runtime?.engineRunning ?: tokenStore.isCenterActionActive()
+    }
+
+    private fun markCenterCommand(start: Boolean) {
+        centerActionActive = start
+        runtime?.engineRunning = start
+        centerCommandTarget = start
+        centerCommandAt = SystemClock.elapsedRealtime()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -921,7 +947,7 @@ class MainActivity : AppCompatActivity() {
             successText = if (start) "启动指令已下发" else "熄火指令已下发",
             failurePrefix = if (start) "启动失败" else "熄火失败",
             onSuccess = {
-                centerActionActive = start
+                markCenterCommand(start)
                 if (start) {
                     applyPrimaryLockSelection(PRIMARY_LOCK_SELECTION_UNLOCK)
                     tokenStore.saveCenterActionActive(true)
@@ -1075,6 +1101,14 @@ class MainActivity : AppCompatActivity() {
 
     private fun syncCenterStateFromRuntime() {
         val running = runtime?.engineRunning ?: return
+        if (isCenterCommandGuardActive()) {
+            // 刚下发启动/熄火时，设备可能还在回传旧电压；与目标不一致先忽略，等新状态。
+            if (running != centerCommandTarget) {
+                return
+            }
+            // 收到与目标一致的反馈，解除保护，后续以设备回传为准。
+            centerCommandTarget = null
+        }
         if (centerActionActive == running) {
             return
         }
@@ -2779,6 +2813,7 @@ class MainActivity : AppCompatActivity() {
 
         private const val CHANNEL_ACTION_TIMEOUT_MS = 6000L
         private const val REFRESH_RESULT_TIMEOUT_MS = 6000L
+        private const val CENTER_COMMAND_GUARD_MS = 8000L
         private const val SCENE_REFRESH_DELAY_MS = 300L
         private const val LOCK_LOCK_REFRESH_DELAY_MS = 5000L
         private const val PRIMARY_LOCK_SELECTION_NONE = -1
