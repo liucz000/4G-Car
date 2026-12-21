@@ -959,6 +959,9 @@ class MainActivity : AppCompatActivity() {
             onSuccess = {
                 markCenterCommand(start)
                 if (start) {
+                    if (qidongSceneIncludesUnlock()) {
+                        applyChannelStateOptimistically(true)
+                    }
                     applyPrimaryLockSelection(PRIMARY_LOCK_SELECTION_UNLOCK)
                     tokenStore.saveCenterActionActive(true)
                     tokenStore.saveVehiclePowerState(true)
@@ -967,6 +970,7 @@ class MainActivity : AppCompatActivity() {
                     tokenStore.saveVehiclePowerState(false)
                 }
                 updateVehicleStatusViews(null)
+                bindRelayButtons()
                 applyCenterActionState()
                 refreshWidgetFromState()
             },
@@ -979,6 +983,33 @@ class MainActivity : AppCompatActivity() {
                 applyCenterActionState()
             }
         )
+    }
+
+    /**
+     * 启动场景 qidongList 里如果包含解锁通道（type=0 且未勾“关”），
+     * 场景接口成功后先把锁状态乐观更新为解锁，避免旧通道状态继续显示“已上锁”。
+     */
+    private fun qidongSceneIncludesUnlock(): Boolean {
+        val list = scnRoot?.get("qidongList")
+            ?.takeIf { it.isJsonArray }?.asJsonArray ?: return false
+        for (element in list) {
+            if (!element.isJsonObject) {
+                continue
+            }
+            val obj = element.asJsonObject
+            val type = try {
+                obj.get("type")?.takeIf { !it.isJsonNull }?.asInt
+            } catch (ignored: Exception) {
+                null
+            } ?: continue
+            val ud = obj.get("ud")
+            val isOffAction = ud != null && ud.isJsonArray &&
+                ud.asJsonArray.any { it.isJsonPrimitive && it.asString == "关" }
+            if (type == 0 && !isOffAction) {
+                return true
+            }
+        }
+        return false
     }
 
     /**

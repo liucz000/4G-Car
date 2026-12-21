@@ -122,6 +122,14 @@ class RelayWidgetCommandExecutor(context: Context) {
         }
 
         if (starting) {
+            val unlockChannel = runtime.channels.getOrNull(0)
+            val lockChannel = runtime.channels.getOrNull(1)
+            if (unlockChannel != null) {
+                unlockChannel.sta = 1
+            }
+            if (lockChannel != null && lockChannel !== unlockChannel) {
+                lockChannel.sta = 0
+            }
             tokenStore.savePrimaryLockSelection(0)
             tokenStore.saveCenterActionActive(true)
             tokenStore.saveVehiclePowerState(true)
@@ -130,9 +138,14 @@ class RelayWidgetCommandExecutor(context: Context) {
             tokenStore.saveVehiclePowerState(false)
         }
         // 启动/熄火接口成功后立刻刷新小组件按钮，不等待后面的 MQTT 同步
+        val updatedSnapshot = snapshot.copy(
+            locked = resolveLockedState(runtime),
+            voltage = runtime.voltageText,
+            message = if (starting) "启动指令已下发" else "熄火指令已下发"
+        )
         RelayControlWidgetProvider.updateAllWidgets(
             appContext,
-            snapshot.copy(message = if (starting) "启动指令已下发" else "熄火指令已下发")
+            updatedSnapshot
         )
 
         val mqtt = MqttManager(
