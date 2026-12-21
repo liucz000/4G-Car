@@ -124,9 +124,14 @@ class RelayControlWidgetProvider : AppWidgetProvider() {
                 R.id.widgetLockActionActive,
                 if (snapshot.locked == true) View.VISIBLE else View.GONE
             )
+            val startActive = TokenStore(context.applicationContext).isCenterActionActive()
+            views.setViewVisibility(
+                R.id.widgetStartAction,
+                if (startActive) View.GONE else View.VISIBLE
+            )
             views.setViewVisibility(
                 R.id.widgetStartActionActive,
-                if (TokenStore(context.applicationContext).isCenterActionActive()) View.VISIBLE else View.GONE
+                if (startActive) View.VISIBLE else View.GONE
             )
 
             if (snapshot.message.isBlank()) {

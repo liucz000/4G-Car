@@ -141,6 +141,12 @@ class RelayWidgetCommandExecutor(context: Context) {
             Thread.sleep(MQTT_SETTLE_DELAY_MS)
             controller.initAfterSubscribe()
             Thread.sleep(ACTION_SETTLE_DELAY_MS)
+            // 小组件独立连 MQTT 时，只有收到与本次命令目标一致的回传才更新缓存，
+            // 避免熄火后旧的 13V 高电压把“熄火”状态又改回“启动”。
+            if (runtime.engineRunning == starting) {
+                if (starting) tokenStore.saveCenterActionActive(true)
+                else tokenStore.clearCenterActionActive()
+            }
             return CommandResult.success(
                 if (starting) "启动指令已下发" else "熄火指令已下发",
                 snapshot.copy(
