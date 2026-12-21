@@ -871,11 +871,13 @@ class MainActivity : AppCompatActivity() {
         successText: String,
         failurePrefix: String,
         onSuccess: () -> Unit,
-        onFinally: () -> Unit
+        onFinally: () -> Unit,
+        onFailure: () -> Unit = {}
     ) {
         val code = vehicleCode.trim()
         if (code.isEmpty()) {
             showToastOnUiThread("设备缺少 code，无法下发场景")
+            onFailure()
             onFinally()
             return
         }
@@ -906,6 +908,7 @@ class MainActivity : AppCompatActivity() {
                 val message = formatErrorMessage(e)
                 appendLog(failurePrefix + "：" + message)
                 runOnUiThread {
+                    onFailure()
                     onFinally()
                     showToastOnUiThread(failurePrefix + "：" + message)
                 }
@@ -940,6 +943,13 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val categoryId = if (start) "qidong" else "xihuo"
+        // 点击后立即切换按钮，接口失败时回滚，避免等待网络返回才更新。
+        val previousActive = centerActionActive
+        val previousRuntimeRunning = runtime?.engineRunning
+        val previousGuardTarget = centerCommandTarget
+        val previousGuardAt = centerCommandAt
+        markCenterCommand(start)
+        applyCenterActionState()
         setCenterActionRunning(true)
         sendSceneRequest(
             categoryId = categoryId,
@@ -960,7 +970,14 @@ class MainActivity : AppCompatActivity() {
                 applyCenterActionState()
                 refreshWidgetFromState()
             },
-            onFinally = { setCenterActionRunning(false) }
+            onFinally = { setCenterActionRunning(false) },
+            onFailure = {
+                centerActionActive = previousActive
+                runtime?.engineRunning = previousRuntimeRunning
+                centerCommandTarget = previousGuardTarget
+                centerCommandAt = previousGuardAt
+                applyCenterActionState()
+            }
         )
     }
 

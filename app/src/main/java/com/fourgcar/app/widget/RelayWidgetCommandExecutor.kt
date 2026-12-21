@@ -25,6 +25,7 @@ import com.google.gson.JsonParser
 import retrofit2.Call
 
 class RelayWidgetCommandExecutor(context: Context) {
+    private val appContext = context.applicationContext
     private val tokenStore = TokenStore(context.applicationContext)
     private val api: RelayApiService = ApiClient.create(tokenStore)
 
@@ -128,6 +129,11 @@ class RelayWidgetCommandExecutor(context: Context) {
             tokenStore.clearCenterActionActive()
             tokenStore.saveVehiclePowerState(false)
         }
+        // 启动/熄火接口成功后立刻刷新小组件按钮，不等待后面的 MQTT 同步
+        RelayControlWidgetProvider.updateAllWidgets(
+            appContext,
+            snapshot.copy(message = if (starting) "启动指令已下发" else "熄火指令已下发")
+        )
 
         val mqtt = MqttManager(
             VendorConfig.MQTT_URL,
