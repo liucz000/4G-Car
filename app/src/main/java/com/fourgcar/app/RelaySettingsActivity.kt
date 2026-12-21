@@ -307,11 +307,24 @@ class RelaySettingsActivity : AppCompatActivity() {
         channelEntries.clear()
         val conf = parseObject(loadedDevice.conf)
         val lu = conf?.arrayOrNull("lu")
-        val count = if (lu != null && lu.size() > 0) lu.size() else 7
+        val count = resolveChannelCount(loadedDevice.prodCode, lu)
         for (i in 0 until count) {
             val item = safeObject(lu, i)
             val name = item?.stringValue("name", "")?.takeIf { it.isNotBlank() } ?: defaultChannelName(i)
             channelEntries.add(ChannelEntry(i, name))
+        }
+    }
+
+    /**
+     * 对齐 lida dev-car-sets：通道数量按产品型号决定，未知型号再回退到 conf.lu 长度。
+     */
+    private fun resolveChannelCount(prodCode: String?, lu: JsonArray?): Int {
+        return when (prodCode?.trim()) {
+            "4g_ble_t8" -> 9
+            "4g_ble_n6" -> 7
+            "4g_ble_n5" -> 5
+            "4g_ble_n3" -> 3
+            else -> lu?.size()?.takeIf { it > 0 } ?: 7
         }
     }
 
@@ -474,26 +487,22 @@ class RelaySettingsActivity : AppCompatActivity() {
     private fun collectSection(section: String, rows: MutableList<ActionRow>): JsonArray {
         val array = JsonArray()
         for (row in rows) {
-            val item = row.item
+            // 对齐 lida：动作项只保留 name/type/delay/offtime/ud，避免把服务端私有字段回传
+            val item = JsonObject()
             item.addProperty("name", row.nameInput.text.toString().trim())
+            item.addProperty("type", row.item.intValue("type", 0))
             val delay = row.delayInput.text.toString().trim().toFloatOrNull()
             if (delay != null && delay >= 0f) {
                 item.addProperty("delay", delay)
-            } else {
-                item.remove("delay")
             }
             val offTime = row.offTimeInput.text.toString().trim().toFloatOrNull()
             if (offTime != null && offTime >= 0f) {
                 item.addProperty("offtime", offTime)
-            } else {
-                item.remove("offtime")
             }
             if (row.guanCheck.visibility == View.VISIBLE && row.guanCheck.isChecked) {
                 val ud = JsonArray()
                 ud.add("关")
                 item.add("ud", ud)
-            } else {
-                item.remove("ud")
             }
             array.add(item)
         }
@@ -509,7 +518,7 @@ class RelaySettingsActivity : AppCompatActivity() {
 
         val qidong = collectSection("qidongList", qidongRows)
         val stop = collectSection("stop", stopRows)
-        collectSection("kong", kongRows)
+        val kong = collectSection("kong", kongRows)
 
         if (qidong.size() > 5) {
             toast("启动最多设置5条！")
@@ -522,17 +531,23 @@ class RelaySettingsActivity : AppCompatActivity() {
 
         val open = devConf.ensureObject("open")
         val openVal0 = max(0.5f, etOpenVal0.text.toString().trim().toFloatOrNull() ?: 0.8f)
+        val openVal1 = etOpenVal1.text.toString().trim().toFloatOrNull() ?: 3f
+        val openMod = if (rbOpenLong.isChecked) 0 else 1
+        val openSta = if (cbOpenWindow.isChecked) listOf("开窗") else emptyList()
         open.addProperty("val0", openVal0)
-        open.addProperty("val1", etOpenVal1.text.toString().trim().toFloatOrNull() ?: 3f)
-        open.addProperty("mod", if (rbOpenLong.isChecked) 0 else 1)
-        open.add("sta", buildNameArray(if (cbOpenWindow.isChecked) listOf("开窗") else emptyList()))
+        open.addProperty("val1", openVal1)
+        open.addProperty("mod", openMod)
+        open.add("sta", buildNameArray(openSta))
 
         val close = devConf.ensureObject("close")
         val closeVal0 = max(0.5f, etCloseVal0.text.toString().trim().toFloatOrNull() ?: 0.8f)
+        val closeVal1 = etCloseVal1.text.toString().trim().toFloatOrNull() ?: 3f
+        val closeMod = if (rbCloseLong.isChecked) 0 else 1
+        val closeSta = if (cbCloseWindow.isChecked) listOf("关窗") else emptyList()
         close.addProperty("val0", closeVal0)
-        close.addProperty("val1", etCloseVal1.text.toString().trim().toFloatOrNull() ?: 3f)
-        close.addProperty("mod", if (rbCloseLong.isChecked) 0 else 1)
-        close.add("sta", buildNameArray(if (cbCloseWindow.isChecked) listOf("关窗") else emptyList()))
+        close.addProperty("val1", closeVal1)
+        close.addProperty("mod", closeMod)
+        close.add("sta", buildNameArray(closeSta))
 
         val back = devConf.ensureObject("back")
         val backOffTime = etBackOfftime.text.toString().trim().toFloatOrNull() ?: 0.5f
@@ -549,19 +564,40 @@ class RelaySettingsActivity : AppCompatActivity() {
         val bat = etBat.text.toString().trim().toFloatOrNull() ?: 12f
         devConf.addProperty("bat", bat)
 
-        btns.ensureObject("qidong").addProperty("name", etQidongName.text.toString().trim())
-        btns.ensureObject("xihuo").addProperty("name", etXihuoName.text.toString().trim())
-        btns.ensureObject("open").addProperty("name", etOpenName.text.toString().trim())
-        btns.ensureObject("close").addProperty("name", etCloseName.text.toString().trim())
-        btns.ensureObject("back").addProperty("name", etBackName.text.toString().trim())
-        btns.ensureObject("duo").addProperty("name", etDuoName.text.toString().trim())
-        btns.ensureObject("kong").addProperty("name", etKongName.text.toString().trim())
+        btns.ensureObject("qidong", "启动").addProperty("name", etQidongName.text.toString().trim())
+        btns.ensureObject("xihuo", "熄火").addProperty("name", etXihuoName.text.toString().trim())
+        btns.ensureObject("open", "解锁").addProperty("name", etOpenName.text.toString().trim())
+        btns.ensureObject("close", "关锁").addProperty("name", etCloseName.text.toString().trim())
+        btns.ensureObject("back", "后背箱").addProperty("name", etBackName.text.toString().trim())
+        btns.ensureObject("duo", "多功能").addProperty("name", etDuoName.text.toString().trim())
+        btns.ensureObject("kong", "空调").addProperty("name", etKongName.text.toString().trim())
         devConf.add("btns", btns)
         devConf.addProperty("blelong", swBleLong.isChecked)
-        devConf.addProperty("hodesec", calculateHodesec(qidong))
+        val hodesec = calculateHodesec(qidong)
+        devConf.addProperty("hodesec", hodesec)
 
         val deviceName = etDeviceName.text.toString().trim()
+            .ifBlank { activeDevice.devName?.trim().orEmpty() }
         val conf = buildConf(deviceName, openVal0, closeVal0, backOffTime, duoOffTime, bat)
+        val scnConf = buildScnConf(
+            qidong,
+            stop,
+            kong,
+            openMod,
+            openVal0,
+            openVal1,
+            openSta,
+            closeMod,
+            closeVal0,
+            closeVal1,
+            closeSta,
+            backOffTime,
+            duoOffTime,
+            bat,
+            hodesec,
+            btns,
+            swBleLong.isChecked
+        )
 
         saving = true
         btnSaveSettings.isEnabled = false
@@ -574,12 +610,14 @@ class RelaySettingsActivity : AppCompatActivity() {
                     conf.toString(),
                     VendorConfig.SHOP_ID,
                     deviceName,
-                    devConf.toString()
+                    scnConf.toString()
                 )
                 val response = api.saveConf(request).execute()
                 val body = response.body()
                 if (!response.isSuccessful || body == null || body.code != "200") {
-                    throw IllegalStateException(body?.msg ?: "保存失败")
+                    val detail = body?.msg?.trim()?.takeIf { it.isNotEmpty() }
+                        ?: ("HTTP " + response.code())
+                    throw IllegalStateException(detail)
                 }
 
                 mainHandler.post {
@@ -601,6 +639,9 @@ class RelaySettingsActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * 对齐 lida dev-car-sets saveConf：conf 只包含 lu / name / gjConf 三个字段。
+     */
     private fun buildConf(
         deviceName: String,
         openVal0: Float,
@@ -609,13 +650,16 @@ class RelaySettingsActivity : AppCompatActivity() {
         duoOffTime: Float,
         bat: Float
     ): JsonObject {
-        val conf = deviceConf?.deepCopy() ?: JsonObject()
+        val conf = JsonObject()
         conf.add("lu", buildLu(openVal0, closeVal0, backOffTime, duoOffTime))
         conf.addProperty("name", deviceName)
         conf.add("gjConf", buildGjConf(bat))
         return conf
     }
 
+    /**
+     * 对齐 lida saveConf：conf.lu 每项仅回传 keyMode / name / offtime。
+     */
     private fun buildLu(openVal0: Float, closeVal0: Float, backOffTime: Float, duoOffTime: Float): JsonArray {
         val lu = JsonArray()
         val existing = deviceConf?.arrayOrNull("lu")
@@ -623,28 +667,41 @@ class RelaySettingsActivity : AppCompatActivity() {
         val duo = devConf.ensureObject("duo")
 
         for (entry in channelEntries) {
-            val item = safeObject(existing, entry.type)?.deepCopy() ?: JsonObject()
-            item.addProperty("name", entry.name)
-            if (!item.has("keyMode")) {
-                item.addProperty("keyMode", if (entry.type <= 1) "点动" else "自锁")
+            val existingItem = safeObject(existing, entry.type)
+            val keyMode = existingItem?.stringValue("keyMode", "").orEmpty().trim().ifBlank {
+                if (entry.type <= 1) "点动" else "自锁"
             }
-            item.remove("sta")
-
+            val item = JsonObject()
+            item.addProperty("keyMode", keyMode)
+            item.addProperty("name", entry.name)
+            var offTime: Float? = if (keyMode == "自锁" || keyMode == "点动") {
+                existingItem?.get("offtime")
+                    ?.takeIf { !it.isJsonNull }
+                    ?.let { runCatching { it.asFloat }.getOrNull() }
+            } else {
+                null
+            }
             when (entry.type) {
-                0 -> item.addProperty("offtime", openVal0)
-                1 -> item.addProperty("offtime", closeVal0)
+                0 -> offTime = openVal0
+                1 -> offTime = closeVal0
             }
             if (back.intValue("type", 0) == entry.type) {
-                item.addProperty("offtime", backOffTime)
+                offTime = backOffTime
             }
             if (duo.intValue("type", 0) == entry.type) {
-                item.addProperty("offtime", duoOffTime)
+                offTime = duoOffTime
+            }
+            if (offTime != null) {
+                item.addProperty("offtime", offTime)
             }
             lu.add(item)
         }
         return lu
     }
 
+    /**
+     * 对齐 lida saveConf 的 gjConf 构造规则。
+     */
     private fun buildGjConf(bat: Float): JsonObject {
         if (bat <= 0f) {
             val gj = JsonObject()
@@ -652,37 +709,103 @@ class RelaySettingsActivity : AppCompatActivity() {
             return gj
         }
 
-        // 保留原设备上的电量标定值（fix/fat）和报警设置，避免覆盖后电压显示失真
-        val existing = deviceConf?.get("gjConf")
-            ?.takeIf { it.isJsonObject }
-            ?.asJsonObject
-            ?.deepCopy() ?: JsonObject()
-        val gj = existing
-        if (!gj.has("val")) gj.addProperty("val", 0)
-        if (!gj.has("rap")) {
-            val rap = JsonArray()
-            rap.add("公众号")
-            gj.add("rap", rap)
-        }
-        if (!gj.has("freqUnit")) gj.addProperty("freqUnit", "小时")
-        if (!gj.has("gtstr")) gj.addProperty("gtstr", "大于")
-        if (!gj.has("icon")) gj.addProperty("icon", "电量")
-        if (!gj.has("freq")) gj.addProperty("freq", 4320)
-        if (!gj.has("type")) gj.addProperty("type", 0)
-        if (!gj.has("gt")) gj.addProperty("gt", 0)
-        if (!gj.has("ud")) gj.addProperty("ud", 2)
-        if (!gj.has("silentime")) gj.addProperty("silentime", 21600)
-        if (!gj.has("tel")) gj.addProperty("tel", "")
-        if (!gj.has("fat")) gj.addProperty("fat", 34)
-        if (!gj.has("fix")) {
-            when {
-                bat <= 4.5f -> gj.addProperty("fix", 18)
-                abs(bat - 5f) <= 2f -> gj.addProperty("fix", 24)
-                else -> gj.addProperty("fix", 55)
-            }
-        }
+        val gj = JsonObject()
+        gj.addProperty("val", 0)
+        val rap = JsonArray()
+        rap.add("公众号")
+        gj.add("rap", rap)
+        gj.addProperty("freqUnit", "小时")
+        gj.addProperty("gtstr", "大于")
+        gj.addProperty("icon", "电量")
+        gj.addProperty("freq", 4320)
+        gj.addProperty("type", 0)
+        gj.addProperty("gt", 0)
+        gj.addProperty("ud", 2)
+        gj.addProperty("silentime", 21600)
         gj.addProperty("bat", bat)
+        var fix = "55"
+        if (abs(bat - 12f) <= 2f) {
+            fix = "66"
+        }
+        if (abs(bat - 5f) <= 2f) {
+            fix = "35"
+        }
+        gj.addProperty("fix", fix)
+        gj.addProperty("fat", 34)
+        gj.addProperty("tel", "")
         return gj
+    }
+
+    /**
+     * 对齐 lida saveConf：scnConf 只保留 lida 保存的设备字段，避免回传服务端私有字段。
+     */
+    private fun buildScnConf(
+        qidong: JsonArray,
+        stop: JsonArray,
+        kong: JsonArray,
+        openMod: Int,
+        openVal0: Float,
+        openVal1: Float,
+        openSta: List<String>,
+        closeMod: Int,
+        closeVal0: Float,
+        closeVal1: Float,
+        closeSta: List<String>,
+        backOffTime: Float,
+        duoOffTime: Float,
+        bat: Float,
+        hodesec: Float,
+        btnsOut: JsonObject,
+        blelong: Boolean
+    ): JsonObject {
+        val scn = JsonObject()
+        scn.add("qidongList", qidong)
+        scn.add("stop", stop)
+        scn.add("open", buildLockSection(openMod, openVal0, openVal1, openSta))
+        scn.add("close", buildLockSection(closeMod, closeVal0, closeVal1, closeSta))
+        scn.add("back", buildSpecialSection("back", backOffTime))
+        scn.add("duo", buildSpecialSection("duo", duoOffTime))
+        scn.add("kong", kong)
+        scn.addProperty("bat", bat)
+        scn.addProperty("hodesec", hodesec)
+        scn.add("btns", btnsOut.deepCopy())
+        scn.addProperty("blelong", blelong)
+        return scn
+    }
+
+    private fun buildLockSection(mod: Int, val0: Float, val1: Float, sta: List<String>): JsonObject {
+        val obj = JsonObject()
+        obj.addProperty("mod", mod)
+        obj.addProperty("val0", val0)
+        obj.addProperty("val1", val1)
+        obj.add("sta", buildNameArray(sta))
+        return obj
+    }
+
+    private fun buildSpecialSection(section: String, offTime: Float): JsonObject {
+        val source = devConf.ensureObject(section)
+        val type = source.intValue("type", 0)
+        val obj = JsonObject()
+        obj.addProperty("name", source.stringValue("name", ""))
+        obj.addProperty("type", type)
+        val ud = source.get("ud")
+        if (ud != null && !ud.isJsonNull) {
+            obj.add("ud", ud.deepCopy())
+        } else {
+            obj.addProperty("ud", 1)
+        }
+        if (type > 0) {
+            obj.addProperty("offtime", offTime)
+        }
+        return obj
+    }
+
+    private fun addFloatIfPresent(target: JsonObject, name: String, element: com.google.gson.JsonElement?) {
+        if (element == null || element.isJsonNull) {
+            return
+        }
+        val value = runCatching { element.asFloat }.getOrNull() ?: return
+        target.addProperty(name, value)
     }
 
     private fun calculateHodesec(qidong: JsonArray): Float {
@@ -737,28 +860,75 @@ class RelaySettingsActivity : AppCompatActivity() {
 
     private fun saveChannelNames(inputs: List<EditText>) {
         val activeDevice = device ?: return
+        val names = ArrayList<String>()
         for (index in channelEntries.indices) {
             val name = inputs.getOrNull(index)?.text?.toString()?.trim().orEmpty()
             if (name.isEmpty()) {
                 toast("通道名称不能为空")
                 return
             }
-            channelEntries[index].name = name
+            names.add(name)
         }
 
-        val conf = deviceConf?.deepCopy() ?: JsonObject()
-        val lu = JsonArray()
         val existing = deviceConf?.arrayOrNull("lu")
-        for (entry in channelEntries) {
-            val item = safeObject(existing, entry.type)?.deepCopy() ?: JsonObject()
-            item.addProperty("name", entry.name)
+        val lu = JsonArray()
+        var lockCount = 0
+        for (index in channelEntries.indices) {
+            val entry = channelEntries[index]
+            val source = safeObject(existing, entry.type)
+            val keyMode = source?.stringValue("keyMode", "").orEmpty().trim().ifBlank {
+                if (entry.type <= 1) "点动" else "自锁"
+            }
+            if (keyMode == "互锁") {
+                lockCount++
+            }
+            val item = JsonObject()
+            item.addProperty("name", names[index])
+            item.addProperty("keyMode", keyMode)
+            when (keyMode) {
+                "智能点动" -> {
+                    addFloatIfPresent(item, "delay", source?.get("delay"))
+                    addFloatIfPresent(item, "interval", source?.get("interval"))
+                    addFloatIfPresent(item, "ddcs", source?.get("ddcs"))
+                }
+                "互锁" -> {
+                    val delaygj = deviceConf?.get("delaygj")
+                    if (delaygj != null && !delaygj.isJsonNull) {
+                        item.add("delaygj", delaygj.deepCopy())
+                    }
+                }
+                else -> {
+                    val offTime = source?.get("offtime")
+                        ?.takeIf { !it.isJsonNull }
+                        ?.let { runCatching { it.asFloat }.getOrNull() }
+                    if (offTime != null && offTime >= 0f) {
+                        item.addProperty("offtime", Math.round(offTime * 10f) / 10f)
+                    } else {
+                        item.addProperty("offtime", "")
+                    }
+                }
+            }
             lu.add(item)
         }
-        conf.add("lu", lu)
-        conf.addProperty("name", etDeviceName.text.toString().trim())
-        if (!conf.has("cat")) {
-            conf.addProperty("cat", "0")
+        if (lockCount == 1) {
+            toast("互锁模式必须设置两个以上")
+            return
         }
+        for (index in channelEntries.indices) {
+            channelEntries[index].name = names[index]
+        }
+
+        // 对齐 lida saveDevConf("set")：conf 只提交 cat/name/jy/lu 等设备字段
+        val conf = JsonObject()
+        val cat = deviceConf?.get("cat")
+            ?.takeIf { !it.isJsonNull }
+            ?.let { runCatching { it.asString }.getOrNull() }
+        conf.addProperty("cat", cat?.takeIf { it.isNotBlank() } ?: "0")
+        val deviceName = etDeviceName.text.toString().trim()
+            .ifBlank { activeDevice.devName?.trim().orEmpty() }
+        conf.addProperty("name", deviceName)
+        deviceConf?.get("jy")?.takeIf { !it.isJsonNull }?.let { conf.add("jy", it.deepCopy()) }
+        conf.add("lu", lu)
 
         tvStatus.text = "正在保存通道名称…"
         btnSaveSettings.isEnabled = false
@@ -776,11 +946,17 @@ class RelaySettingsActivity : AppCompatActivity() {
                 ).execute()
                 val body = response.body()
                 if (!response.isSuccessful || body == null || body.code != "200") {
-                    throw IllegalStateException(body?.msg ?: "保存失败")
+                    val detail = body?.msg?.trim()?.takeIf { it.isNotEmpty() }
+                        ?: ("HTTP " + response.code())
+                    throw IllegalStateException(detail)
                 }
 
                 mainHandler.post {
-                    deviceConf = conf
+                    val updated = deviceConf?.deepCopy() ?: JsonObject()
+                    updated.add("lu", lu.deepCopy())
+                    updated.addProperty("cat", cat?.takeIf { it.isNotBlank() } ?: "0")
+                    updated.addProperty("name", deviceName)
+                    deviceConf = updated
                     btnSaveSettings.isEnabled = true
                     tvStatus.text = ""
                     renderSpecialChannel("back", etBackChannel, etBackOfftime)
