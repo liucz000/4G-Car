@@ -4,11 +4,6 @@
 
   <style name="AppTheme" parent="Base.AppTheme" />
 
-  <style name="ThemeOverlay.RelayDemo.Toolbar" parent="ThemeOverlay.AppCompat.Light">
-    <item name="colorControlNormal">@color/screen_on_surface</item>
-    <item name="android:textColorPrimary">@color/screen_on_surface</item>
-  </style>
-
   <style name="ThemeOverlay.RelayDemo.ToolbarPopup" parent="ThemeOverlay.AppCompat.Light">
     <item name="android:colorBackground">#FFFFFF</item>
     <item name="android:windowBackground">@drawable/bg_toolbar_menu_popup</item>

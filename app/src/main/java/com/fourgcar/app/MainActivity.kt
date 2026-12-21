@@ -1048,15 +1048,6 @@ class MainActivity : AppCompatActivity() {
         return null
     }
 
-    private fun handleCenterActionFailure(prefix: String, e: Exception) {
-        val message = formatErrorMessage(e)
-        appendLog(prefix + "：" + message)
-        runOnUiThread {
-            showToastOnUiThread(prefix + "：" + message)
-            setCenterActionRunning(false)
-        }
-    }
-
     private fun setCenterActionRunning(running: Boolean) {
         centerActionRunning = running
         btnStartStop.isEnabled = !running
@@ -1596,22 +1587,6 @@ class MainActivity : AppCompatActivity() {
         return functionNames[key]?.takeIf { it.isNotBlank() } ?: fallback
     }
 
-    private fun functionKey(value: Int): String? {
-        return when (value) {
-            FUNCTION_UNLOCK -> "open"
-            FUNCTION_LOCK -> "close"
-            FUNCTION_TRUNK -> "back"
-            FUNCTION_MULTI -> "duo"
-            FLOW_START -> "qidong"
-            FLOW_STOP -> "xihuo"
-            FUNCTION_AIRCON -> "kong"
-            FUNCTION_WASH -> "xiche"
-            WINDOW_UP -> "close2"
-            WINDOW_DOWN -> "open2"
-            else -> null
-        }
-    }
-
     private fun applyHomeButtonBinding(slot: Int, value: Int?) {
         if (value == null) {
             homeButtonBindings.remove(slot)
@@ -1718,8 +1693,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun resolvePowerChannel(): RelayChannel? = resolveChannelByAction("power", 2)
-
-    private fun resolveIgnitionChannel(): RelayChannel? = resolveChannelByAction("ignition", 5)
 
     private fun resolveAirconChannel(): RelayChannel? = resolveChannelByAction("aircon", 6)
 
@@ -1884,10 +1857,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun resolveDoorLockStatusText(): String {
-        return if (primaryLockSelection == PRIMARY_LOCK_SELECTION_UNLOCK) "开启" else "关闭"
-    }
-
     private fun resolveVehiclePowerStatusText(powerChannel: RelayChannel?): String {
         // 与原 APK 首页一致：钥匙通电只看 op=21 type=2 的 ud 或 op=102 的 io 第 3 位，
         // 不再用服务器历史状态兜底，未收到回传前按未通电处理
@@ -1908,17 +1877,6 @@ class MainActivity : AppCompatActivity() {
             return AIRCON_DISPLAY_STATE_UNKNOWN
         }
         return channel.sta
-    }
-
-    private fun resolveAirconStateSubtitle(channel: RelayChannel?): String {
-        if (channel == null) {
-            return "未配置"
-        }
-        return when (resolveAirconDisplayState(channel)) {
-            1 -> "已开"
-            0 -> "已关"
-            else -> "未知"
-        }
     }
 
     private fun syncInitialAirconStateFromConfig() {
@@ -2296,13 +2254,6 @@ class MainActivity : AppCompatActivity() {
             return "通道" + (index + 1)
         }
         return DEFAULT_CHANNEL_TITLES[index]
-    }
-
-    private fun defaultChannelSubtitle(index: Int): String {
-        if (index < 0 || index >= DEFAULT_CHANNEL_SUBTITLES.size) {
-            return ""
-        }
-        return DEFAULT_CHANNEL_SUBTITLES[index]
     }
 
     private fun dp(value: Int): Int {
@@ -2816,13 +2767,11 @@ class MainActivity : AppCompatActivity() {
         private val COLOR_RELAY_TEXT_WARNING = Color.parseColor("#8A5A00")
         private val COLOR_RELAY_STROKE_ON = Color.parseColor("#BFD3F5")
         private val COLOR_RELAY_STROKE_OFF = Color.parseColor("#E2E8F0")
-        private val COLOR_RELAY_STROKE_DISABLED = Color.TRANSPARENT
         private val COLOR_RELAY_UNKNOWN = Color.parseColor("#FFF5E6")
         private val COLOR_RELAY_STROKE_WARNING = Color.parseColor("#F0CE9A")
         private val COLOR_STATUS_ON = Color.parseColor("#067647")
         private val COLOR_STATUS_OFF = Color.parseColor("#667085")
         private val COLOR_STATUS_WARN = Color.parseColor("#B54708")
-        private val COLOR_SURFACE = Color.parseColor("#F4F6FA")
         private val COLOR_CENTER_ACTION_ACTIVE_TEXT = Color.parseColor("#FFFFFF")
         private val COLOR_CENTER_ACTION_DIVIDER = Color.parseColor("#FFFFFF")
         private val COLOR_ICON_TILE = Color.parseColor("#EAF1FF")
@@ -2863,9 +2812,6 @@ class MainActivity : AppCompatActivity() {
 
         private val DEFAULT_CHANNEL_TITLES = arrayOf(
             "开锁", "关锁", "升窗", "尾箱", "通电", "点火", "空调"
-        )
-        private val DEFAULT_CHANNEL_SUBTITLES = arrayOf(
-            "UNLOCK", "LOCK", "WINDOW", "TRUNK"
         )
     }
 }

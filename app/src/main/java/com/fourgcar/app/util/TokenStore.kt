@@ -56,10 +56,6 @@ class TokenStore(context: Context) {
         editor.apply()
     }
 
-    fun isRememberLoginEnabled(): Boolean {
-        return preferences.getBoolean(KEY_REMEMBER_LOGIN, false)
-    }
-
     fun loadSavedPhone(): String {
         return preferences.getString(KEY_SAVED_PHONE, "") ?: ""
     }
@@ -78,10 +74,6 @@ class TokenStore(context: Context) {
 
     fun loadSavedDeviceId(): String {
         return preferences.getString(KEY_SAVED_DEVICE_ID, "") ?: ""
-    }
-
-    fun clearSavedDeviceId() {
-        preferences.edit().remove(KEY_SAVED_DEVICE_ID).apply()
     }
 
     fun saveCenterActionActive(active: Boolean) {
@@ -129,13 +121,6 @@ class TokenStore(context: Context) {
 
     fun saveVehiclePowerState(active: Boolean) {
         preferences.edit().putBoolean(KEY_VEHICLE_POWER_STATE, active).apply()
-    }
-
-    fun loadVehiclePowerState(): Boolean? {
-        if (!preferences.contains(KEY_VEHICLE_POWER_STATE)) {
-            return null
-        }
-        return preferences.getBoolean(KEY_VEHICLE_POWER_STATE, false)
     }
 
     fun saveHomeButtonBinding(slot: Int, channelType: Int) {

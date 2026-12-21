@@ -438,11 +438,6 @@ class RelayWidgetCommandExecutor(context: Context) {
             }
 
             @JvmStatic
-            fun warning(message: String, snapshot: RelayWidgetSnapshot? = null): CommandResult {
-                return CommandResult(false, message, snapshot)
-            }
-
-            @JvmStatic
             fun failure(message: String, snapshot: RelayWidgetSnapshot? = null): CommandResult {
                 return CommandResult(false, message, snapshot)
             }

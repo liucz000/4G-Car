@@ -6,7 +6,6 @@
     -->
     <color name="screen_surface">#F4F6FA</color>
     <color name="screen_on_surface">#0F172A</color>
-    <color name="page_bg">#F4F6FA</color>
     <color name="white">#FFFFFF</color>
 
     <!-- 文本 -->
@@ -28,30 +27,14 @@
 
     <!-- 边框 / 分隔 -->
     <color name="border">#E2E8F0</color>
-    <color name="border_soft">#E8EDF4</color>
     <color name="border_input">#DCE3ED</color>
 
     <!-- 旧命名保留，值统一到语义色板 -->
-    <color name="control_surface">#EAF1FF</color>
     <color name="control_text_primary">#101828</color>
-    <color name="control_stroke">#00000000</color>
-    <color name="panel_surface">#FFFFFF</color>
-    <color name="panel_stroke">#E2E8F0</color>
-    <color name="control_fill">#EAF1FF</color>
     <color name="control_fill_active">#DCE9FF</color>
-    <color name="control_fill_disabled">#EEF1F6</color>
-    <color name="control_outline">#00000000</color>
     <color name="control_icon">#2563EB</color>
-    <color name="log_panel_surface">#FFFFFF</color>
-    <color name="miuix_accent">#2563EB</color>
     <color name="miuix_text_secondary">#5B6577</color>
-    <color name="miuix_success">#067647</color>
-    <color name="miuix_error">#B42318</color>
     <color name="relay_tile_bg">#FFFFFF</color>
-    <color name="relay_tile_bg_pressed">#F0F5FF</color>
-    <color name="relay_tile_bg_active">#EAF2FF</color>
     <color name="relay_tile_bg_disabled">#F2F4F7</color>
     <color name="relay_tile_text">#344054</color>
-    <color name="relay_tile_text_pressed">#1D4ED8</color>
-    <color name="relay_tile_text_muted">#667085</color>
 </resources>

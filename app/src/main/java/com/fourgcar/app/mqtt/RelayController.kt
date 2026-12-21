@@ -76,15 +76,6 @@ class RelayController(
     }
 
     @Throws(Exception::class)
-    fun pulseChannel(channel: RelayChannel, seconds: Float) {
-        val data = baseControl(channel)
-        data.addProperty("op", if (channel.mode == RelayMode.MOMENTARY) 3 else 2)
-        data.addProperty("ud", 1)
-        data.addProperty("offtime", seconds)
-        publish(data)
-    }
-
-    @Throws(Exception::class)
     fun setKeyPowerCut(enabled: Boolean) {
         val data = JsonObject()
         data.addProperty("op", 16)
@@ -107,43 +98,6 @@ class RelayController(
             }
             RelayMode.INTERLOCK -> triggerInterlock(channel)
             RelayMode.SMART_MOMENTARY -> smartMomentary(channel)
-            RelayMode.HIDDEN -> {
-            }
-        }
-    }
-
-    @Throws(Exception::class)
-    fun executeDesiredState(channel: RelayChannel, desiredState: Int) {
-        val turnOn = desiredState == 1
-        when (channel.mode) {
-            RelayMode.SELF_LOCK -> setSelfLockState(channel, turnOn)
-            RelayMode.MOMENTARY -> {
-                if (turnOn) {
-                    if (runtime.isMomentaryNewFirmware()) {
-                        pulseMomentary(channel)
-                    } else {
-                        pressDown(channel)
-                        Thread.sleep(200L)
-                        pressUp(channel)
-                    }
-                } else {
-                    pressUp(channel)
-                }
-            }
-            RelayMode.INTERLOCK -> {
-                if (turnOn) {
-                    triggerInterlock(channel)
-                } else {
-                    setSelfLockState(channel, false)
-                }
-            }
-            RelayMode.SMART_MOMENTARY -> {
-                if (turnOn) {
-                    smartMomentary(channel)
-                } else {
-                    setSelfLockState(channel, false)
-                }
-            }
             RelayMode.HIDDEN -> {
             }
         }
@@ -326,17 +280,6 @@ class RelayController(
             return HashSet(collectIoSnapshotChannelTypes(push?.data?.io))
         }
         return emptySet()
-    }
-
-    fun resolveFeedbackChannelType(raw: String): Int? {
-        val push = parsePush(raw) ?: return null
-        if (push?.data?.type == null) {
-            return null
-        }
-        if (isChannelSwitchFeedback(push) || isInterlockFeedback(push)) {
-            return push?.data?.type
-        }
-        return null
     }
 
     private fun parsePush(raw: String): DevicePush? {
@@ -562,16 +505,6 @@ class RelayController(
     @Throws(Exception::class)
     fun requestSwitchSnapshot() {
         publishManagement(jsonWithData(10, 2))
-    }
-
-    @Throws(Exception::class)
-    private fun setSelfLockState(channel: RelayChannel, turnOn: Boolean) {
-        val data = baseControl(channel)
-        data.addProperty("ud", if (turnOn) 1 else 0)
-        if (turnOn && channel.offTime != null) {
-            data.addProperty("offtime", channel.offTime)
-        }
-        publish(data)
     }
 
     @Throws(Exception::class)
