@@ -39,7 +39,7 @@
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:text="@string/label_device_placeholder"
-                    android:textColor="#101828"
+                    android:textColor="@color/text_primary"
                     android:textSize="25sp"
                     android:textStyle="bold" />
 
@@ -56,7 +56,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
                     android:text="在线"
-                    android:textColor="#7C8598"
+                    android:textColor="@color/text_secondary"
                     android:textSize="15sp" />
 
             </LinearLayout>
@@ -72,7 +72,7 @@
                 android:gravity="center"
                 android:includeFontPadding="false"
                 android:text="⋯"
-                android:textColor="#3D4557"
+                android:textColor="@color/text_secondary"
                 android:textSize="20sp"
                 android:textStyle="bold" />
 
@@ -99,7 +99,7 @@
                 android:paddingBottom="5dp"
                 android:elevation="2dp"
                 android:text="@string/label_voltage_placeholder"
-                android:textColor="#1F2937"
+                android:textColor="@color/text_primary_soft"
                 android:textSize="12sp"
                 android:textStyle="bold" />
 
@@ -118,7 +118,7 @@
                 android:paddingBottom="5dp"
                 android:elevation="2dp"
                 android:text="已上锁"
-                android:textColor="#1F2937"
+                android:textColor="@color/text_primary_soft"
                 android:textSize="12sp"
                 android:textStyle="bold" />
 
@@ -137,7 +137,7 @@
                 android:paddingBottom="5dp"
                 android:elevation="2dp"
                 android:text="未通电"
-                android:textColor="#1F2937"
+                android:textColor="@color/text_primary_soft"
                 android:textSize="12sp"
                 android:textStyle="bold" />
 
@@ -234,7 +234,7 @@
                     app:layout_constraintStart_toStartOf="parent"
                     app:layout_constraintTop_toTopOf="parent"
                     app:rippleColor="@android:color/transparent"
-                    app:strokeColor="#E5EAF2"
+                    app:strokeColor="@color/border"
                     app:strokeWidth="1dp"
                     tools:text="解锁" />
 
@@ -264,7 +264,7 @@
                     app:layout_constraintStart_toEndOf="@id/guideCenter"
                     app:layout_constraintTop_toTopOf="parent"
                     app:rippleColor="@android:color/transparent"
-                    app:strokeColor="#E5EAF2"
+                    app:strokeColor="@color/border"
                     app:strokeWidth="1dp"
                     tools:text="关锁" />
 
@@ -295,7 +295,7 @@
                     app:layout_constraintStart_toStartOf="parent"
                     app:layout_constraintTop_toBottomOf="@id/btnRelay1"
                     app:rippleColor="@android:color/transparent"
-                    app:strokeColor="#E5EAF2"
+                    app:strokeColor="@color/border"
                     app:strokeWidth="1dp"
                     tools:text="升窗" />
 
@@ -326,7 +326,7 @@
                     app:layout_constraintStart_toEndOf="@id/guideCenter"
                     app:layout_constraintTop_toBottomOf="@id/btnRelay2"
                     app:rippleColor="@android:color/transparent"
-                    app:strokeColor="#E5EAF2"
+                    app:strokeColor="@color/border"
                     app:strokeWidth="1dp"
                     tools:text="降窗" />
 
@@ -351,7 +351,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="启动"
-                        android:textColor="#FFFFFF"
+                        android:textColor="@color/white"
                         android:textSize="22sp"
                         android:textStyle="bold" />
 
@@ -369,7 +369,7 @@
                         android:layout_height="wrap_content"
                         android:letterSpacing="0.08"
                         android:text="START"
-                        android:textColor="#FFFFFF"
+                        android:textColor="@color/white"
                         android:textSize="11sp"
                         android:textStyle="bold" />
 
@@ -383,7 +383,7 @@
                 android:layout_marginTop="20dp"
                 android:letterSpacing="0.08"
                 android:text="自定义"
-                android:textColor="#7C8598"
+                android:textColor="@color/text_secondary"
                 android:textSize="13sp" />
 
             <com.google.android.material.button.MaterialButton
@@ -406,7 +406,7 @@
                 app:iconSize="20dp"
                 app:iconTint="@color/relay_tile_text"
                 app:rippleColor="@android:color/transparent"
-                app:strokeColor="#E5EAF2"
+                app:strokeColor="@color/border"
                 app:strokeWidth="1dp" />
 
             <com.google.android.material.button.MaterialButton
@@ -429,7 +429,7 @@
                 app:iconSize="20dp"
                 app:iconTint="@color/relay_tile_text"
                 app:rippleColor="@android:color/transparent"
-                app:strokeColor="#E5EAF2"
+                app:strokeColor="@color/border"
                 app:strokeWidth="1dp" />
 
             <LinearLayout

@@ -6,6 +6,7 @@
     android:viewportWidth="900"
     android:viewportHeight="545">
 
+    <!-- 卡片底色 -->
     <path android:pathData="M0,0 H900 V545 H0 Z">
         <aapt:attr name="android:fillColor">
             <gradient
@@ -19,137 +20,124 @@
         </aapt:attr>
     </path>
 
-    <path android:pathData="M-40,451 L940,255 L940,520 L-40,716 Z">
+    <!--
+        透视路面：边线汇聚到右侧消失点 (1600,230)。
+        车模在 384dp 屏宽下两轮接地点约为 (448,491) 和 (674,440)，
+        轮距线斜率约 -0.227；车道在车模中部收窄到 240 单位。
+    -->
+    <path android:pathData="M-40,413 L940,304 L940,456 L-40,791 Z">
         <aapt:attr name="android:fillColor">
             <gradient
-                android:endColor="#CCD8E7"
+                android:endColor="#D3DFEE"
                 android:endX="940"
                 android:endY="390"
-                android:startColor="#E9EEF5"
+                android:startColor="#EDF2F8"
                 android:startX="-40"
                 android:startY="560"
                 android:type="linear" />
         </aapt:attr>
     </path>
 
-    <path
-        android:fillColor="#DCE4EF"
-        android:pathData="M-40,451 L940,255 L940,262 L-40,459 Z" />
+    <!-- 远端路沿 -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M-40,443 L940,247 L940,255 L-40,451 Z" />
+        android:pathData="M-40,409 L940,300 L940,307 L-40,416 Z" />
     <path
         android:fillColor="#DCE4EF"
-        android:pathData="M-40,707 L940,511 L940,520 L-40,716 Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M-40,700 L940,504 L940,512 L-40,708 Z" />
+        android:pathData="M-40,413 L940,304 L940,310 L-40,419 Z" />
 
+    <!-- 近端路沿 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M-40,787 L940,452 L940,459 L-40,794 Z" />
+    <path
+        android:fillColor="#DCE4EF"
+        android:pathData="M-40,791 L940,456 L940,462 L-40,797 Z" />
+
+    <!-- 透视虚线：穿过车模轮距线，线宽由近到远递减 -->
     <path
         android:fillColor="#00000000"
-        android:pathData="M-30,619 L70,599"
+        android:pathData="M-30,600 L70,578"
         android:strokeColor="#F5FAFF"
         android:strokeLineCap="round"
         android:strokeWidth="10" />
     <path
         android:fillColor="#00000000"
-        android:pathData="M120,589 L195,574"
+        android:pathData="M120,566 L195,549"
         android:strokeColor="#F5FAFF"
         android:strokeLineCap="round"
         android:strokeWidth="8.5" />
     <path
         android:fillColor="#00000000"
-        android:pathData="M245,564 L310,551"
+        android:pathData="M245,538 L310,523"
         android:strokeColor="#F5FAFF"
         android:strokeLineCap="round"
         android:strokeWidth="7.5" />
     <path
         android:fillColor="#00000000"
-        android:pathData="M360,541 L415,530"
+        android:pathData="M360,512 L415,499"
         android:strokeColor="#F5FAFF"
         android:strokeLineCap="round"
         android:strokeWidth="6.5" />
     <path
         android:fillColor="#00000000"
-        android:pathData="M462,521 L510,511"
+        android:pathData="M462,488 L510,478"
         android:strokeColor="#F5FAFF"
         android:strokeLineCap="round"
         android:strokeWidth="5.8" />
     <path
         android:fillColor="#00000000"
-        android:pathData="M555,502 L596,494"
+        android:pathData="M555,467 L596,458"
         android:strokeColor="#F5FAFF"
         android:strokeLineCap="round"
         android:strokeWidth="5" />
     <path
         android:fillColor="#00000000"
-        android:pathData="M638,485 L674,478"
+        android:pathData="M638,449 L674,440"
         android:strokeColor="#F5FAFF"
         android:strokeLineCap="round"
         android:strokeWidth="4.4" />
     <path
         android:fillColor="#00000000"
-        android:pathData="M714,470 L744,464"
+        android:pathData="M714,431 L744,424"
         android:strokeColor="#F5FAFF"
         android:strokeLineCap="round"
         android:strokeWidth="3.8" />
     <path
         android:fillColor="#00000000"
-        android:pathData="M782,457 L808,451"
+        android:pathData="M782,416 L808,410"
         android:strokeColor="#F5FAFF"
         android:strokeLineCap="round"
         android:strokeWidth="3.2" />
     <path
         android:fillColor="#00000000"
-        android:pathData="M845,444 L867,440"
+        android:pathData="M845,402 L867,397"
         android:strokeColor="#F5FAFF"
         android:strokeLineCap="round"
         android:strokeWidth="2.8" />
     <path
         android:fillColor="#00000000"
-        android:pathData="M902,433 L920,429"
+        android:pathData="M902,388 L920,384"
         android:strokeColor="#F5FAFF"
         android:strokeLineCap="round"
         android:strokeWidth="2.4" />
 
+    <!-- 车底单一整体阴影：一个大椭圆覆盖整个车底，柔和渐隐，不再叠加多层 -->
     <group
-        android:pivotX="520"
-        android:pivotY="468"
-        android:rotation="-13">
+        android:pivotX="460"
+        android:pivotY="450"
+        android:rotation="-10">
         <path
-            android:pathData="M270,468 C270,444 382,425 520,425 C658,425 770,444 770,468 C770,492 658,511 520,511 C382,511 270,492 270,468 Z">
+            android:pathData="M130,450 C130,406 275,370 460,370 C645,370 790,406 790,450 C790,494 645,530 460,530 C275,530 130,494 130,450 Z">
             <aapt:attr name="android:fillColor">
                 <gradient
-                    android:centerX="520"
-                    android:centerY="468"
+                    android:centerX="460"
+                    android:centerY="450"
                     android:endColor="#002A3444"
-                    android:gradientRadius="280"
-                    android:startColor="#382A3444"
+                    android:gradientRadius="360"
+                    android:startColor="#402A3444"
                     android:type="radial" />
             </aapt:attr>
         </path>
     </group>
-
-    <path android:pathData="M370,493 C370,487 398,482 435,482 C472,482 500,487 500,493 C500,499 472,504 435,504 C398,504 370,499 370,493 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:centerX="435"
-                android:centerY="493"
-                android:endColor="#002A3444"
-                android:gradientRadius="72"
-                android:startColor="#702A3444"
-                android:type="radial" />
-        </aapt:attr>
-    </path>
-    <path android:pathData="M600,441 C600,436 623,432 655,432 C687,432 710,436 710,441 C710,446 687,450 655,450 C623,450 600,446 600,441 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:centerX="655"
-                android:centerY="441"
-                android:endColor="#002A3444"
-                android:gradientRadius="60"
-                android:startColor="#5C2A3444"
-                android:type="radial" />
-        </aapt:attr>
-    </path>
 </vector>

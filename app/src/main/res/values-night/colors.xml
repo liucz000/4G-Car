@@ -1,28 +1,57 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="screen_surface">#E4E9F1</color>
-    <color name="screen_on_surface">#101828</color>
-    <color name="control_surface">#E8F1FF</color>
-    <color name="control_text_primary">#1A1A1A</color>
+    <!--
+        语义色板（参考 ui-ux-pro-max 的 Automotive 方案：墨蓝主色 + 行动红 + 冷灰底）。
+        所有界面、弹窗、小组件与状态点都从这里取色，避免散落硬编码色值。
+    -->
+    <color name="screen_surface">#F4F6FA</color>
+    <color name="screen_on_surface">#0F172A</color>
+    <color name="page_bg">#F4F6FA</color>
+    <color name="white">#FFFFFF</color>
+
+    <!-- 文本 -->
+    <color name="text_primary">#101828</color>
+    <color name="text_primary_soft">#1F2937</color>
+    <color name="text_secondary">#5B6577</color>
+    <color name="text_tertiary">#667085</color>
+
+    <!-- 强调色：交互蓝 / 行动红 / 状态 -->
+    <color name="action_blue">#2563EB</color>
+    <color name="action_blue_dark">#1D4ED8</color>
+    <color name="action_blue_soft">#EAF1FF</color>
+    <color name="action_blue_soft_border">#D6E4FF</color>
+    <color name="action_red">#D92D20</color>
+    <color name="action_red_dark">#B42318</color>
+    <color name="action_red_stroke">#F97066</color>
+    <color name="action_green">#067647</color>
+    <color name="action_orange">#B54708</color>
+
+    <!-- 边框 / 分隔 -->
+    <color name="border">#E2E8F0</color>
+    <color name="border_soft">#E8EDF4</color>
+    <color name="border_input">#DCE3ED</color>
+
+    <!-- 旧命名保留，值统一到语义色板 -->
+    <color name="control_surface">#EAF1FF</color>
+    <color name="control_text_primary">#101828</color>
     <color name="control_stroke">#00000000</color>
     <color name="panel_surface">#FFFFFF</color>
-    <color name="panel_stroke">#E1E7F0</color>
-    <color name="control_fill">#E8F1FF</color>
-    <color name="control_fill_active">#D3E4FF</color>
-    <color name="control_fill_disabled">#E6EAF1</color>
+    <color name="panel_stroke">#E2E8F0</color>
+    <color name="control_fill">#EAF1FF</color>
+    <color name="control_fill_active">#DCE9FF</color>
+    <color name="control_fill_disabled">#EEF1F6</color>
     <color name="control_outline">#00000000</color>
-    <color name="control_icon">#2F6BFF</color>
+    <color name="control_icon">#2563EB</color>
     <color name="log_panel_surface">#FFFFFF</color>
-    <color name="miuix_accent">#3482FF</color>
-    <color name="miuix_text_secondary">#7C8598</color>
-    <color name="miuix_success">#12B76A</color>
-    <color name="miuix_error">#E94634</color>
+    <color name="miuix_accent">#2563EB</color>
+    <color name="miuix_text_secondary">#5B6577</color>
+    <color name="miuix_success">#067647</color>
+    <color name="miuix_error">#B42318</color>
     <color name="relay_tile_bg">#FFFFFF</color>
-    <color name="relay_tile_bg_pressed">#EEF4FF</color>
-    <color name="relay_tile_bg_active">#EAF3FF</color>
-    <color name="relay_tile_bg_disabled">#F1F3F7</color>
+    <color name="relay_tile_bg_pressed">#F0F5FF</color>
+    <color name="relay_tile_bg_active">#EAF2FF</color>
+    <color name="relay_tile_bg_disabled">#F2F4F7</color>
     <color name="relay_tile_text">#344054</color>
     <color name="relay_tile_text_pressed">#1D4ED8</color>
-    <color name="relay_tile_text_muted">#98A2B3</color>
-    <color name="page_bg">#F5F7FB</color>
+    <color name="relay_tile_text_muted">#667085</color>
 </resources>
