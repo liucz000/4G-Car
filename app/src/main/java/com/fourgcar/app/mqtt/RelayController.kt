@@ -151,9 +151,9 @@ class RelayController(
                 runtime.voltageText = voltageText
                 changed = true
             }
-            val rawValue = data.val0?.trim()?.toFloatOrNull()
-            if (rawValue != null && rawValue != 0f) {
-                val running = rawValue >= ENGINE_RUNNING_RAW_THRESHOLD
+            val voltage = VoltageConfig.numericVoltage(data.val0, runtime.voltageConfig)
+            if (voltage != null) {
+                val running = voltage >= ENGINE_RUNNING_VOLTAGE_THRESHOLD
                 if (runtime.engineRunning != running) {
                     runtime.engineRunning = running
                     changed = true
@@ -598,7 +598,8 @@ class RelayController(
     companion object {
         private const val KEY_POWER_CHANNEL_TYPE = 2
         private const val COMB_CONFIG_DELAY_MS = 200L
-        private const val ENGINE_RUNNING_RAW_THRESHOLD = 410f
+        // 按换算后的实际电压判断（13.15V 等已充电状态可正确识别，不再受 fix/fat 影响）
+        private const val ENGINE_RUNNING_VOLTAGE_THRESHOLD = 13.0
         private const val LEGACY_MOMENTARY_PRESS_MS = 200L
 
         private const val DEFAULT_COMB_FREQ = 4320
