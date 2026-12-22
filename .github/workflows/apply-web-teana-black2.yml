@@ -1,0 +1,28 @@
+name: apply-web-teana-black2
+on:
+  push:
+    branches: [web-teana-black2]
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Apply web updates
+        run: |
+          set -e
+          base64 -d <<'B64' | gunzip | git apply --whitespace=nowarn
+          H4sIAAAAAAACA72Ty0rDQBSG93mKAy6iJDNNprlURWipLS68gHUnIpNrIzUtJhhBXLgRdOFO3HtB3YhudeHLWKVv4UnaGivFlbo5zPnnP8w3w/xO4HlAiB/EwAuJaxV4p0O3IrC+NEIQOu4eGEwvGa5DqaWWvKLjgaoohqYJhJCRWUGSpNH5chmIUZRNkLJaLgsAYLfDKIZqZXVzaWW+ttiAOVhPdYB9CJwZEO1I10UZQr7tYtc7e+neH1cbmeYFrVSjBZvvRGkhSTOIXYpndnA7SnhsN9EwUWd1rV5CyW+1ExR2fItPaqaM7FiYrsugUKZMDRxsaFGZgh5D+fSobEqEA3kEsBWEvtMO/Rzy/fTh9fmyd3HUPbkdizkc+QdS8oU0dnnIc8y38+vXp5vu1d374+FYzMz/54yC9PuIrMhMVv89RATcmBUg/7BRzGMX/+q+4HyPTpTkycnWg+C4TDcNS6FUM42ipo4JTt+d56bfp7FRZQ2ktGBoyDAy1YXa5nJlqYYYoufbBEfIbkmcFaQfHdPoGNyi0mjU1j4jh+8qyoNFhkyb8XYLpQ+YrXIhHgQAAA==
+          B64
+          curl -sL "https://aka.doubaocdn.com/s/n2zMCuAC5O" -o web/cars/car-teana.webp
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A web
+          git commit -m "天籁车模改为黑色"
+          git push origin HEAD:main
