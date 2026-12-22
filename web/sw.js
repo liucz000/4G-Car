@@ -8,6 +8,7 @@ const ASSETS = [
   './vendor/mqtt.min.js',
   './cars/car-white.webp',
   './cars/car-lingdong.webp',
+  './cars/car-teana.webp',
   './icon.png',
   './manifest.webmanifest'
 ];

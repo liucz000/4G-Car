@@ -62,7 +62,8 @@
 
   const CAR_MODELS = [
     { id: 'cs55', name: '长安CS55', file: './cars/car-white.webp', swatch: '#F2F4F8', glow: 'rgba(47, 107, 255, 0.20)', glow2: 'rgba(120, 160, 255, 0.12)' },
-    { id: 'lingdong', name: '现代领动', file: './cars/car-lingdong.webp', swatch: '#F2F4F8', glow: 'rgba(47, 107, 255, 0.20)', glow2: 'rgba(120, 160, 255, 0.12)' }
+    { id: 'lingdong', name: '现代领动', file: './cars/car-lingdong.webp', swatch: '#F2F4F8', glow: 'rgba(47, 107, 255, 0.20)', glow2: 'rgba(120, 160, 255, 0.12)' },
+    { id: 'teana', name: '日产天籁', file: './cars/car-teana.webp', swatch: '#F2F4F8', glow: 'rgba(47, 107, 255, 0.20)', glow2: 'rgba(120, 160, 255, 0.12)' }
   ];
 
   const state = {
