@@ -1,0 +1,9 @@
+{
+  "desc": "4G-Car 小程序",
+  "rules": [
+    {
+      "action": "disallow",
+      "page": "*"
+    }
+  ]
+}

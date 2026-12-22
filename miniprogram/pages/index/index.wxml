@@ -1,0 +1,250 @@
+<view class="page" style="padding-top: {{statusBarHeight + 8}}px;">
+  <view class="bg-glow bg-glow-a"></view>
+  <view class="bg-glow bg-glow-b"></view>
+
+  <view class="topbar">
+    <view class="brand">
+      <view class="brand-mark"><view class="brand-mark-dot"></view></view>
+      <view class="brand-text">
+        <text class="brand-name">4G-Car</text>
+        <text class="brand-sub">车辆远程控制</text>
+      </view>
+    </view>
+    <view class="topbar-actions">
+      <view class="icon-btn {{refreshing ? 'spinning' : ''}}" bindtap="onRefreshTap">↻</view>
+      <view class="icon-btn menu-btn" bindtap="onMenuTap">⋯</view>
+    </view>
+  </view>
+
+  <view class="device-head">
+    <view class="device-main">
+      <view class="device-name-row">
+        <view class="online-dot {{online ? 'on' : 'off'}}"></view>
+        <text class="device-name">{{deviceName || '未选择设备'}}</text>
+      </view>
+      <text class="device-status">{{online ? '设备在线' : (deviceSelected ? '设备离线' : '请先登录并选择设备')}}{{mqttConnected ? ' · 已连接' : (online ? ' · 连接中…' : '')}}</text>
+    </view>
+    <view class="device-tag">{{online ? '在线' : '离线'}}</view>
+  </view>
+
+  <scroll-view class="status-scroll" scroll-x enhanced show-scrollbar="{{false}}">
+    <view class="status-row">
+      <view class="pill">
+        <image class="pill-icon" src="/assets/icons/battery.png"></image>
+        <text class="pill-text">电压 {{voltageText}}</text>
+      </view>
+      <view class="pill" aria-label="{{signalDesc}}">
+        <text class="signal-4g">4G</text>
+        <view class="signal-bars">
+          <view class="sbar sb1 {{signalBars >= 1 ? 'on' : ''}}"></view>
+          <view class="sbar sb2 {{signalBars >= 2 ? 'on' : ''}}"></view>
+          <view class="sbar sb3 {{signalBars >= 3 ? 'on' : ''}}"></view>
+          <view class="sbar sb4 {{signalBars >= 4 ? 'on' : ''}}"></view>
+        </view>
+      </view>
+      <view class="pill">
+        <view class="pill-dot {{lockText === '已解锁' ? 'on' : 'off'}}"></view>
+        <text class="pill-text">锁车 {{lockText}}</text>
+      </view>
+      <view class="pill">
+        <view class="pill-dot {{powerText === '已通电' ? 'on' : 'off'}}"></view>
+        <text class="pill-text">电源 {{powerText}}</text>
+      </view>
+    </view>
+  </scroll-view>
+
+  <view class="hero" bindtap="onCarTap" bindlongpress="onCarLongPress">
+    <view class="hero-glow"></view>
+    <image class="hero-car" src="{{carSrc}}" mode="aspectFit"></image>
+    <view class="hero-shadow"></view>
+    <view class="car-caption">
+      <text class="car-name">{{carName}}</text>
+      <text class="car-tip">长按车模切换</text>
+    </view>
+  </view>
+
+  <view class="control-card">
+    <view class="control-grid">
+      <view
+        wx:for="{{tiles}}"
+        wx:key="key"
+        class="tile {{item.active ? 'active' : ''}}"
+        data-slot="{{item.slot}}"
+        bindtap="onTileTap"
+        bindlongpress="onTileLongPress"
+      >
+        <image class="tile-icon" src="{{item.icon}}"></image>
+        <text class="tile-label">{{item.label}}</text>
+        <text class="tile-sub">{{item.sub}}</text>
+      </view>
+
+      <view class="center-wrap">
+        <view class="center-btn {{centerActive ? 'active' : ''}} {{centerRunning ? 'running' : ''}}" bindtap="onCenterTap">
+          <view class="center-ring">
+            <image class="center-icon" src="/assets/icons/power.png"></image>
+          </view>
+          <text class="center-label">{{centerLabel}}</text>
+          <text class="center-sub">{{centerSub}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="custom-row">
+      <view
+        wx:for="{{customTiles}}"
+        wx:key="key"
+        class="custom-tile {{item.active ? 'active' : ''}}"
+        data-slot="{{item.slot}}"
+        bindtap="onTileTap"
+        bindlongpress="onTileLongPress"
+      >
+        <image class="custom-icon" src="{{item.icon}}"></image>
+        <view class="custom-text">
+          <text class="custom-label">{{item.label}}</text>
+          <text class="custom-sub">{{item.sub}}</text>
+        </view>
+        <text class="custom-hold">长按绑定</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="footer-tip">
+    <text>按钮长按可自定义功能 · 车模长按可切换车型</text>
+  </view>
+
+  <!-- 授权弹窗 -->
+  <view class="mask" wx:if="{{showLicense}}">
+    <view class="modal-card">
+      <view class="modal-badge">ACCESS</view>
+      <text class="modal-title">请输入授权码</text>
+      <text class="modal-desc">首次使用需要输入授权码激活本机</text>
+      <input
+        class="modal-input"
+        value="{{licenseInput}}"
+        maxlength="9"
+        placeholder="XXXX-XXXX"
+        placeholder-class="input-placeholder"
+        bindinput="onLicenseInput"
+      />
+      <text class="error-text" wx:if="{{licenseError}}">{{licenseError}}</text>
+      <button class="primary-btn" bindtap="onLicenseSubmit">激活</button>
+    </view>
+  </view>
+
+  <!-- 登录弹窗 -->
+  <view class="mask" wx:if="{{showLogin}}">
+    <view class="modal-card">
+      <view class="modal-badge">LOGIN</view>
+      <text class="modal-title">登录控车账号</text>
+      <text class="modal-desc">使用丽达平台账号登录，令牌仅保存在本机</text>
+      <input class="modal-input" value="{{phone}}" placeholder="手机号 / 账号" placeholder-class="input-placeholder" bindinput="onPhoneInput" />
+      <input class="modal-input" value="{{password}}" password placeholder="密码" placeholder-class="input-placeholder" bindinput="onPasswordInput" />
+      <text class="error-text" wx:if="{{loginError}}">{{loginError}}</text>
+      <button class="primary-btn {{loginLoading ? 'disabled' : ''}}" bindtap="onLoginSubmit">{{loginLoading ? '登录中…' : '登录'}}</button>
+    </view>
+  </view>
+
+  <!-- 加载遮罩 -->
+  <view class="loading-mask" wx:if="{{loading}}">
+    <view class="loading-card">
+      <view class="loading-spinner"></view>
+      <text class="loading-text">{{loadingText}}</text>
+    </view>
+  </view>
+
+  <!-- 车模选择 -->
+  <view class="mask" wx:if="{{showCarPicker}}" bindtap="closeCarPicker">
+    <view class="modal-card car-picker-card" catchtap="noop">
+      <text class="modal-title">选择车模</text>
+      <text class="modal-desc">长按车模可随时切换展示车型</text>
+      <view class="car-grid">
+        <view
+          wx:for="{{carModels}}"
+          wx:key="id"
+          class="car-option {{carIndex === index ? 'active' : ''}}"
+          data-index="{{index}}"
+          bindtap="onPickCar"
+        >
+          <image class="car-option-img" src="{{item.file}}" mode="aspectFit"></image>
+          <text class="car-option-name">{{item.name}}</text>
+          <view class="car-option-check" wx:if="{{carIndex === index}}">✓</view>
+        </view>
+      </view>
+      <button class="secondary-btn" bindtap="closeCarPicker">取消</button>
+    </view>
+  </view>
+
+  <!-- 设备选择 -->
+  <view class="mask" wx:if="{{showDevicePicker}}" bindtap="closeDevicePicker">
+    <view class="modal-card" catchtap="noop">
+      <text class="modal-title">选择设备</text>
+      <text class="modal-desc">选择一个车辆设备进行控制</text>
+      <view class="loading-row" wx:if="{{deviceLoading}}">
+        <view class="loading-spinner small"></view>
+        <text class="loading-text">正在获取设备列表…</text>
+      </view>
+      <text class="error-text" wx:if="{{devicePickerError}}">{{devicePickerError}}</text>
+      <scroll-view class="device-list" scroll-y wx:if="{{devices.length > 0}}">
+        <view
+          wx:for="{{devices}}"
+          wx:key="devId"
+          class="device-option"
+          data-id="{{item.devId}}"
+          bindtap="onPickDevice"
+        >
+          <view class="device-option-main">
+            <view class="online-dot {{item.status === 1 ? 'on' : 'off'}}"></view>
+            <text class="device-option-name">{{item.devName}}</text>
+          </view>
+          <text class="device-option-status {{item.status === 1 ? 'on' : 'off'}}">{{item.statusText}}</text>
+        </view>
+      </scroll-view>
+      <button class="secondary-btn" bindtap="closeDevicePicker">取消</button>
+    </view>
+  </view>
+
+  <!-- 功能选择 -->
+  <view class="mask" wx:if="{{chooserVisible}}" bindtap="closeChooser">
+    <view class="modal-card chooser-card" catchtap="noop">
+      <text class="modal-title">{{chooserTitle}}</text>
+      <scroll-view class="option-list" scroll-y>
+        <view
+          wx:for="{{chooserOptions}}"
+          wx:key="label"
+          class="option-item"
+          data-value="{{item.value}}"
+          bindtap="onChooserOption"
+        >{{item.label}}</view>
+      </scroll-view>
+      <button class="secondary-btn" bindtap="closeChooser">取消</button>
+    </view>
+  </view>
+
+  <!-- 通道选择 -->
+  <view class="mask" wx:if="{{channelChooserVisible}}" bindtap="closeChooser">
+    <view class="modal-card chooser-card" catchtap="noop">
+      <text class="modal-title">{{chooserTitle}}</text>
+      <scroll-view class="option-list" scroll-y>
+        <view
+          wx:for="{{chooserOptions}}"
+          wx:key="label"
+          class="option-item"
+          data-value="{{item.value}}"
+          bindtap="onChannelOption"
+        >{{item.label}}</view>
+      </scroll-view>
+      <button class="secondary-btn" bindtap="closeChooser">取消</button>
+    </view>
+  </view>
+
+  <!-- 日志 -->
+  <view class="mask" wx:if="{{showLog}}" bindtap="closeLog">
+    <view class="modal-card log-card" catchtap="noop">
+      <text class="modal-title">运行日志</text>
+      <scroll-view class="log-box" scroll-y>
+        <text class="log-text" user-select>{{logText || '暂无日志'}}</text>
+      </scroll-view>
+      <button class="secondary-btn" bindtap="closeLog">关闭</button>
+    </view>
+  </view>
+</view>

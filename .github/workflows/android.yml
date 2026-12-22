@@ -5,10 +5,12 @@ on:
     branches: [ main, master ]
     paths-ignore:
       - 'web/**'
+      - 'miniprogram/**'
       - '.github/workflows/web.yml'
   pull_request:
     paths-ignore:
       - 'web/**'
+      - 'miniprogram/**'
       - '.github/workflows/web.yml'
   workflow_dispatch:
 

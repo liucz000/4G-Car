@@ -9,3 +9,6 @@ captures/
 .cxx/
 *.apk
 *.aab
+*.key
+miniprogram/node_modules/
+miniprogram/project.private.config.json

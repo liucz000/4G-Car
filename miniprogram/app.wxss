@@ -1,0 +1,26 @@
+page {
+  background: #EDF2FA;
+  color: #1B2538;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+  font-size: 28rpx;
+  -webkit-font-smoothing: antialiased;
+}
+
+view, text, image, button, input, scroll-view {
+  box-sizing: border-box;
+}
+
+button::after {
+  border: none;
+}
+
+button {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  line-height: normal;
+}
+
+input {
+  font-family: inherit;
+}

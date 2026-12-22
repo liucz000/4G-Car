@@ -1,0 +1,82 @@
+const { sha256Hex } = require('./sha256');
+
+const STATIC_CODE_HASHES = [
+  '3d716b5ea7655d4399aa67005006cec477044c3feda08b7c13d5d2dc743247d8',
+  '1098b40e5ad685d267933478c380738a9989bd26c809777b7cb0520995332e1a',
+  'a301e2b3f43f611d0d7d13498ae1b31423078dadd1f5749a15053f05cb993dd3',
+  '9e0f500d9a9a7c1864f7c9294f6191b4e02d517f0fea96179ec1287bea0f02d4',
+  'b45f43cf37839c8b229db50da12e0fb3e2213dfd273cfbda9d7c936ef1871092',
+  '37f2489f5c4f59db855b7edca7802142f3c0086c809eb1f0a5ca72de11cfd8a7',
+  'ca902e9da06834bb99c133264e0c50f28a5e25aecf9ad8227c6aa0ac04ff5032',
+  '1f7e0e8aed6dc34b23b6c1e729baebd37ff2a32c10c1434f87ed96ebc032d6b7',
+  '1106a25f28e201b0fe4f4ead70b957611dd7e1cacf7346630012a9b8fe32358b',
+  '5975c5cca90f9f7bc6f26a353b1bf30ae308753cd632539110506f526634c754'
+];
+const CODE_LENGTH = 8;
+const LICENSE_KEY = 'fgc_license_code';
+const USED_KEY = 'fgc_used_license_codes';
+
+function getStored(key, fallback) {
+  try {
+    const value = wx.getStorageSync(key);
+    return value === '' || value === undefined || value === null ? fallback : value;
+  } catch (ignored) {
+    return fallback;
+  }
+}
+
+function setStored(key, value) {
+  try {
+    wx.setStorageSync(key, value);
+    return true;
+  } catch (ignored) {
+    return false;
+  }
+}
+
+function removeStored(key) {
+  try {
+    wx.removeStorageSync(key);
+  } catch (ignored) {
+  }
+}
+
+function normalizeCode(input) {
+  const raw = String(input == null ? '' : input).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return raw.length === CODE_LENGTH ? raw : '';
+}
+
+function isKnownHash(hash) {
+  return STATIC_CODE_HASHES.indexOf(hash) >= 0;
+}
+
+function loadUsed() {
+  const raw = getStored(USED_KEY, []);
+  if (Array.isArray(raw)) return raw.filter((item) => typeof item === 'string' && item);
+  return [];
+}
+
+function init() {
+  const stored = getStored(LICENSE_KEY, '');
+  return typeof stored === 'string' && isKnownHash(stored);
+}
+
+function activate(input) {
+  const raw = normalizeCode(input);
+  if (!raw) return { ok: false, error: '授权码格式不正确' };
+  const hash = sha256Hex('license|' + raw);
+  if (!isKnownHash(hash)) return { ok: false, error: '授权码无效' };
+  const used = loadUsed();
+  if (used.indexOf(hash) >= 0) return { ok: false, error: '该授权码已被使用' };
+  if (!setStored(LICENSE_KEY, hash)) {
+    return { ok: false, error: '无法保存授权状态，请检查小程序存储权限' };
+  }
+  used.push(hash);
+  if (!setStored(USED_KEY, used)) {
+    removeStored(LICENSE_KEY);
+    return { ok: false, error: '无法保存授权状态，请检查小程序存储权限' };
+  }
+  return { ok: true };
+}
+
+module.exports = { init, activate, normalizeCode };
