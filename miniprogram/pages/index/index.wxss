@@ -402,10 +402,6 @@
   box-shadow: 0 8rpx 18rpx rgba(37, 99, 235, 0.14);
 }
 
-.tile-indicator {
-  display: none;
-}
-
 .tile-icon-wrap {
   width: 66rpx;
   height: 66rpx;
@@ -479,10 +475,6 @@
   color: #FFFFFF;
   border: none;
   transition: transform 0.16s ease, opacity 0.16s ease;
-}
-
-.engine-sheen {
-  display: none;
 }
 
 .engine-icon-wrap,
@@ -1014,28 +1006,3 @@
   border-bottom: none;
 }
 
-.log-card {
-  max-height: 82vh;
-  align-items: stretch;
-}
-
-.log-card .modal-title {
-  text-align: center;
-}
-
-.log-box {
-  margin-top: 20rpx;
-  height: 620rpx;
-  padding: 20rpx;
-  border-radius: 22rpx;
-  background: #0F172A;
-}
-
-.log-text {
-  font-size: 21rpx;
-  line-height: 1.65;
-  color: #D6E2F5;
-  word-break: break-all;
-  white-space: pre-wrap;
-  font-family: Menlo, Consolas, monospace;
-}

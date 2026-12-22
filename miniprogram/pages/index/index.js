@@ -118,8 +118,6 @@ Page({
     chooserTitle: '',
     chooserOptions: [],
     channelChooserVisible: false,
-    showLog: false,
-    logText: '',
     lockPowerCut: true
   },
 
@@ -162,31 +160,6 @@ Page({
     }
   },
 
-  reloadScnConfig() {
-    const id = this.deviceId;
-    if (!id || !this.runtime) return;
-    api.loadScnConf(id).then((data) => {
-      if (this.deviceId !== id || !this.runtime) return;
-      const root = data && data.scnConf ? proto.parseJsonObject(data.scnConf) : null;
-      if (root) this.scnRoot = root;
-      if (data && data.tps) proto.mergeTpsTopics(this.runtime, data.tps, this.runtime.deviceCode);
-      if (data && data.dev && data.dev.devName) {
-        const name = String(data.dev.devName).trim();
-        if (name) {
-          this.deviceName = name;
-          this.setData({ deviceName: name });
-        }
-      }
-      const lpc = api.storageGet(conf.STORAGE.lockPowerCut(id), '');
-      this.lockPowerCutOverride = lpc === '' || lpc === null ? null : (lpc === '1' || lpc === 'true');
-      this.parseFunctionNames(root);
-      this.refreshView();
-    }).catch((err) => {
-      this.log('刷新按钮设置失败：' + ((err && err.message) || err));
-      this.refreshView();
-    });
-  },
-
   onUnload() {
     this.teardown();
   },
@@ -217,7 +190,6 @@ Page({
     this.logs.push('[' + stamp + '] ' + message);
     if (this.logs.length > 250) this.logs = this.logs.slice(-200);
     api.storageSet('fgc_logs', this.logs.slice(-150));
-    if (this.data.showLog) this.setData({ logText: this.logs.join('\n') });
   },
 
   toast(title) {
@@ -907,11 +879,6 @@ Page({
     }
   },
 
-  onCenterTap() {
-    if (this.data.centerRunning) return;
-    this.executeCenterScene(!this.data.centerActive);
-  },
-
   onStartTap() {
     if (this.data.centerRunning) return;
     this.executeCenterScene(true);
@@ -1416,24 +1383,6 @@ Page({
     wx.navigateTo({ url: '/pages/settings/settings' });
   },
 
-  toggleLockPowerCut() {
-    const current = this.data.lockPowerCut;
-    const next = !current;
-    this.lockPowerCutOverride = next;
-    if (this.deviceId) api.storageSet(conf.STORAGE.lockPowerCut(this.deviceId), next ? '1' : '0');
-    this.toast('锁车断电已' + (next ? '开启' : '关闭') + '（仅本机）');
-    this.log('锁车断电已设置为：' + (next ? '开启' : '关闭'));
-    this.refreshView();
-  },
-
-  openLog() {
-    this.setData({ showLog: true, logText: this.logs.join('\n') });
-  },
-
-  closeLog() {
-    this.setData({ showLog: false });
-  },
-
   confirmResetDevice() {
     if (!this.controller) {
       this.toast('设备未连接');
@@ -1492,8 +1441,7 @@ Page({
           allTiles: [],
           startLabel: '启动',
           stopLabel: '熄火',
-          showDevicePicker: false,
-          showLog: false
+          showDevicePicker: false
         });
       }
     });

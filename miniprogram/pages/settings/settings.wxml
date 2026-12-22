@@ -51,6 +51,7 @@
         <view class="top-links">
           <text class="link-btn" bindtap="onOpenGuide">操作说明</text>
           <text class="link-btn" bindtap="onOpenChannelNames">通道命名</text>
+          <text class="link-btn" bindtap="onOpenLog">运行日志</text>
         </view>
       </view>
     </view>
@@ -235,6 +236,17 @@
       </scroll-view>
       <button class="primary-btn {{savingNames ? 'disabled' : ''}}" bindtap="onSaveChannelNames">{{savingNames ? '保存中…' : '保存设置'}}</button>
       <button class="secondary-btn" bindtap="closeChannelNames">取消</button>
+    </view>
+  </view>
+
+  <!-- 运行日志 -->
+  <view class="mask" wx:if="{{showLog}}" bindtap="onCloseLog">
+    <view class="modal-card log-card" catchtap="noop">
+      <text class="modal-title">运行日志</text>
+      <scroll-view class="log-box" scroll-y>
+        <text class="log-text" user-select>{{logText || '暂无日志'}}</text>
+      </scroll-view>
+      <button class="secondary-btn" bindtap="onCloseLog">关闭</button>
     </view>
   </view>
 

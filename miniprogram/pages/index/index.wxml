@@ -74,7 +74,6 @@
           bindtap="onTileTap"
           bindlongpress="onTileLongPress"
         >
-          <view class="tile-indicator" wx:if="{{item.active}}"></view>
           <view class="tile-icon-wrap">
             <image class="tile-icon" src="{{item.icon}}"></image>
           </view>
@@ -85,7 +84,6 @@
 
       <view class="engine-panel">
         <view class="engine-btn start-btn {{centerActive ? 'active' : ''}} {{centerRunning ? 'running' : ''}}" hover-class="engine-pressed" hover-stay-time="90" bindtap="onStartTap">
-          <view class="engine-sheen"></view>
           <view class="engine-icon-wrap">
             <image class="engine-icon" src="/assets/icons/power.png"></image>
           </view>
@@ -94,11 +92,10 @@
           <text class="engine-sub">START</text>
         </view>
         <view class="engine-btn stop-btn {{centerActive ? 'active' : ''}} {{centerRunning ? 'running' : ''}}" hover-class="engine-pressed" hover-stay-time="90" bindtap="onStopTap">
-          <view class="engine-sheen"></view>
           <view class="engine-icon-wrap small">
             <image class="engine-icon small" src="/assets/icons/power.png"></image>
           </view>
-          <text class="engine-label stop-label">{{stopLabel}}</text>
+          <text class="engine-label">{{stopLabel}}</text>
           <view class="engine-divider"></view>
           <text class="engine-sub">STOP</text>
         </view>
@@ -249,17 +246,6 @@
         >{{item.label}}</view>
       </scroll-view>
       <button class="secondary-btn" bindtap="closeChooser">取消</button>
-    </view>
-  </view>
-
-  <!-- 日志 -->
-  <view class="mask" wx:if="{{showLog}}" bindtap="closeLog">
-    <view class="modal-card log-card" catchtap="noop">
-      <text class="modal-title">运行日志</text>
-      <scroll-view class="log-box" scroll-y>
-        <text class="log-text" user-select>{{logText || '暂无日志'}}</text>
-      </scroll-view>
-      <button class="secondary-btn" bindtap="closeLog">关闭</button>
     </view>
   </view>
 

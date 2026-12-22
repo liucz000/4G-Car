@@ -515,3 +515,24 @@
   color: #33425C;
   white-space: pre-wrap;
 }
+
+.log-card {
+  align-items: stretch;
+}
+
+.log-box {
+  height: 620rpx;
+  margin-top: 18rpx;
+  padding: 20rpx;
+  border-radius: 20rpx;
+  background: #0F172A;
+}
+
+.log-text {
+  font-size: 21rpx;
+  line-height: 1.65;
+  color: #D6E2F5;
+  word-break: break-all;
+  white-space: pre-wrap;
+  font-family: Menlo, Consolas, monospace;
+}

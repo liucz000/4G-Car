@@ -900,6 +900,16 @@ Page({
     this.setData({ guideVisible: false });
   },
 
+  onOpenLog() {
+    const raw = api.storageGet('fgc_logs', []);
+    const logs = Array.isArray(raw) ? raw : [];
+    this.setData({ showLog: true, logText: logs.join('\n') });
+  },
+
+  onCloseLog() {
+    this.setData({ showLog: false });
+  },
+
   noop() {},
 
   toast(title) {
