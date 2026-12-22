@@ -56,7 +56,10 @@
   <view class="hero" bindtap="onCarTap" bindlongpress="onCarLongPress">
     <view class="hero-glow"></view>
     <image class="hero-car" src="{{carSrc}}" mode="aspectFit"></image>
-    <view class="hero-shadow"></view>
+    <view class="hero-shadow">
+      <view class="wheel-shadow wheel-shadow-front"></view>
+      <view class="wheel-shadow wheel-shadow-rear"></view>
+    </view>
     <view class="car-caption">
       <text class="car-name">{{carName}}</text>
       <text class="car-tip">长按车模切换</text>

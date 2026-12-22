@@ -312,13 +312,34 @@
 .hero-shadow {
   position: relative;
   z-index: 1;
-  width: 650rpx;
-  height: 64rpx;
-  margin-top: -38rpx;
+  width: 470rpx;
+  height: 96rpx;
+  margin-top: -82rpx;
   border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(16, 32, 64, 0.42) 0%, rgba(22, 42, 78, 0.26) 48%, rgba(26, 45, 82, 0) 78%);
-  filter: blur(9rpx);
-  transform: rotate(-7deg);
+  background: radial-gradient(ellipse at center, rgba(10, 24, 48, 0.44) 0%, rgba(18, 38, 72, 0.27) 44%, rgba(24, 45, 82, 0) 76%);
+  filter: blur(8rpx);
+  transform: translateX(104rpx) rotate(-9deg);
+}
+
+.wheel-shadow {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(6, 16, 35, 0.58) 0%, rgba(10, 23, 48, 0.30) 56%, rgba(10, 23, 48, 0) 80%);
+  filter: blur(4rpx);
+}
+
+.wheel-shadow-front {
+  left: 54rpx;
+  top: 32rpx;
+  width: 128rpx;
+  height: 36rpx;
+}
+
+.wheel-shadow-rear {
+  left: 312rpx;
+  top: 28rpx;
+  width: 100rpx;
+  height: 30rpx;
 }
 
 .car-caption {
