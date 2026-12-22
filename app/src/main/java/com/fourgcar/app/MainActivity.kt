@@ -2367,7 +2367,7 @@ class MainActivity : AppCompatActivity() {
         tvSignal.text = "4G"
         val level = resolveSignalLevel(activeRuntime?.rssiPercent)
         tvSignal.setCompoundDrawablesWithIntrinsicBounds(signalIconRes(level), 0, 0, 0)
-        tvSignal.compoundDrawablePadding = dp(3)
+        tvSignal.compoundDrawablePadding = dp(4)
         tvSignal.contentDescription = if (value == null) {
             "模块信号未知"
         } else {
