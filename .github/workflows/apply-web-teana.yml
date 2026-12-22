@@ -1,0 +1,28 @@
+name: apply-web-teana
+on:
+  push:
+    branches: [web-teana]
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Apply web updates
+        run: |
+          set -e
+          base64 -d <<'B64' | gunzip | git apply --whitespace=nowarn
+          H4sIAAAAAAACA9WTz27TQBDG7/sUI3FwI9sbe+t1DFWlRKU5gSrV3BBCG3vjbpVsQrzCSBWHXpDaQ29V7wVEe0FwhQMv01D1LRgnTvOHcOyBy2hn5hvtT7P7parbBdfNlAFRL2SnLoZDephDZyEhSqfyHWxuJiLhAaUh41EoU/A9LwwC4rru0iyxbXt5vtkEN2ROA2yMETSbBAgAJAOdG9hp7b9+vvd091kM2/CyrAMcgUqfgJXknFsOaNGXmN2d/xp/PdmJJ7Wu6pU1Wk/EKC+DWxwoIyneOsR2XgiTHKDgUZu1g3aEpaw3KLAwyjpiI2g4SI+Bce6AR5lXqxRsJvGZh5rQu9f4rGbBe4e4C4A9pbN0oLM55O3Zt5ufH+8uP4xPr9ZizkYenJTY/wmos0RqpNBijvn74vPNjy/jT9e334/XYk70D79MBHy1tfhtcyOMxB97RNJVC+XF3EGTc2Wgxyn3fe5RKhlvhB3vbwNN1XP/TPPSPpETgh2hhTCZArTiePfFvWdwJW+lTgejev+NMbSvNE5aTtVaa5LV3sqDl6/yr0VXowpJ6LD8VVWhL7TqytyUstnZIuXm/gCNhz0FaAQAAA==
+          B64
+          curl -sL "https://aka.doubaocdn.com/s/4WQ2nW2zQl" -o web/cars/car-teana.webp
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A web
+          git commit -m "网页版新增09款日产天籁车模"
+          git push origin HEAD:main
