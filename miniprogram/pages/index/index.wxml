@@ -1,7 +1,4 @@
 <view class="page" style="padding-top: {{statusBarHeight + 40}}px;">
-  <view class="bg-glow bg-glow-a"></view>
-  <view class="bg-glow bg-glow-b"></view>
-
   <view class="topbar">
     <view class="brand">
       <view class="brand-mark"><view class="brand-mark-dot"></view></view>
@@ -11,8 +8,8 @@
       </view>
     </view>
     <view class="topbar-actions">
-      <view class="icon-btn {{refreshing ? 'spinning' : ''}}" bindtap="onRefreshTap">↻</view>
-      <view class="icon-btn menu-btn" bindtap="onMenuTap">⋯</view>
+      <view class="icon-btn {{refreshing ? 'spinning' : ''}}" hover-class="icon-btn-pressed" bindtap="onRefreshTap">↻</view>
+      <view class="icon-btn menu-btn" hover-class="icon-btn-pressed" bindtap="onMenuTap">⋯</view>
     </view>
   </view>
 
@@ -54,15 +51,15 @@
   </scroll-view>
 
   <view class="hero" bindtap="onCarTap" bindlongpress="onCarLongPress">
-    <view class="hero-glow"></view>
-    <image class="hero-car" src="{{carSrc}}" mode="aspectFit"></image>
-    <view class="hero-shadow">
-      <view class="wheel-shadow wheel-shadow-front"></view>
-      <view class="wheel-shadow wheel-shadow-rear"></view>
+    <view class="hero-stage">
+      <view class="hero-glow"></view>
+      <view class="hero-shadow" wx:if="{{carShadowStyle}}" style="{{carShadowStyle}}"></view>
+      <view class="hero-wheel-shadow" wx:for="{{wheelShadows}}" wx:key="key" style="{{item.style}}"></view>
+      <image class="hero-car" src="{{carSrc}}" mode="aspectFit"></image>
     </view>
     <view class="car-caption">
       <text class="car-name">{{carName}}</text>
-      <text class="car-tip">长按车模切换</text>
+      <text class="car-tip">{{carTip}}</text>
     </view>
   </view>
 
@@ -73,27 +70,37 @@
           wx:for="{{allTiles}}"
           wx:key="key"
           class="tile {{item.active ? 'active' : ''}}"
+          hover-class="tile-pressed"
+          hover-stay-time="90"
           data-slot="{{item.slot}}"
           bindtap="onTileTap"
           bindlongpress="onTileLongPress"
         >
-          <image class="tile-icon" src="{{item.icon}}"></image>
+          <view class="tile-icon-wrap">
+            <image class="tile-icon" src="{{item.icon}}"></image>
+          </view>
           <text class="tile-label">{{item.label}}</text>
           <text class="tile-sub">{{item.sub}}</text>
         </view>
       </view>
 
       <view class="engine-panel">
-        <view class="engine-btn start-btn {{centerActive ? 'active' : ''}} {{centerRunning ? 'running' : ''}}" bindtap="onStartTap">
+        <view class="engine-btn start-btn {{centerActive ? 'active' : ''}} {{centerRunning ? 'running' : ''}}" hover-class="engine-pressed" hover-stay-time="90" bindtap="onStartTap">
+          <view class="engine-sheen"></view>
           <view class="engine-icon-wrap">
             <image class="engine-icon" src="/assets/icons/power.png"></image>
           </view>
           <text class="engine-label">{{startLabel}}</text>
+          <view class="engine-divider"></view>
           <text class="engine-sub">START</text>
         </view>
-        <view class="engine-btn stop-btn {{centerActive ? 'active' : ''}} {{centerRunning ? 'running' : ''}}" bindtap="onStopTap">
-          <image class="engine-icon small" src="/assets/icons/power.png"></image>
+        <view class="engine-btn stop-btn {{centerActive ? 'active' : ''}} {{centerRunning ? 'running' : ''}}" hover-class="engine-pressed" hover-stay-time="90" bindtap="onStopTap">
+          <view class="engine-sheen"></view>
+          <view class="engine-icon-wrap small">
+            <image class="engine-icon small" src="/assets/icons/power.png"></image>
+          </view>
           <text class="engine-label stop-label">{{stopLabel}}</text>
+          <view class="engine-divider"></view>
           <text class="engine-sub">STOP</text>
         </view>
       </view>
@@ -101,7 +108,7 @@
   </view>
 
   <view class="footer-tip">
-    <text>按钮长按可自定义功能 · 车模长按可切换车型</text>
+    <text>按钮长按可自定义功能 · 点击车模上传或管理</text>
   </view>
 
   <!-- 授权弹窗 -->
@@ -144,25 +151,42 @@
     </view>
   </view>
 
-  <!-- 车模选择 -->
+  <!-- 我的车模 -->
   <view class="mask" wx:if="{{showCarPicker}}" bindtap="closeCarPicker">
     <view class="modal-card car-picker-card" catchtap="noop">
-      <text class="modal-title">选择车模</text>
-      <text class="modal-desc">长按车模可随时切换展示车型</text>
+      <text class="modal-title">我的车模</text>
+      <text class="modal-desc">上传透明底 PNG 车模，自动识别轮距并生成贴合阴影</text>
+      <view class="car-prompt-row" bindtap="onCopyCarPrompt">
+        <view class="car-prompt-main">
+          <text class="car-prompt-label">AI 车模生成提示词</text>
+          <text class="car-prompt-sub">透明背景 · 无车标 · 无投影</text>
+        </view>
+        <text class="car-prompt-action">复制</text>
+      </view>
       <view class="car-grid">
+        <view
+          class="car-option car-add {{uploadingCar ? 'disabled' : ''}}"
+          hover-class="car-option-pressed"
+          bindtap="onUploadCar"
+        >
+          <view class="car-add-icon">＋</view>
+          <text class="car-add-name">{{uploadingCar ? '处理中…' : '上传车模'}}</text>
+          <text class="car-add-sub">透明 PNG</text>
+        </view>
         <view
           wx:for="{{carModels}}"
           wx:key="id"
-          class="car-option {{carIndex === index ? 'active' : ''}}"
-          data-index="{{index}}"
+          class="car-option {{item.active ? 'active' : ''}}"
+          data-id="{{item.id}}"
           bindtap="onPickCar"
         >
           <image class="car-option-img" src="{{item.file}}" mode="aspectFit"></image>
           <text class="car-option-name">{{item.name}}</text>
-          <view class="car-option-check" wx:if="{{carIndex === index}}">✓</view>
+          <view class="car-option-check" wx:if="{{item.active}}">✓</view>
+          <view class="car-option-del" wx:if="{{!item.builtin}}" data-id="{{item.id}}" catchtap="onDeleteCarTap">×</view>
         </view>
       </view>
-      <button class="secondary-btn" bindtap="closeCarPicker">取消</button>
+      <button class="secondary-btn" bindtap="closeCarPicker">完成</button>
     </view>
   </view>
 
@@ -239,4 +263,7 @@
       <button class="secondary-btn" bindtap="closeLog">关闭</button>
     </view>
   </view>
+
+  <canvas type="2d" id="carCanvas" class="car-canvas"></canvas>
 </view>
+
