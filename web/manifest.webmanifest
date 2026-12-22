@@ -1,0 +1,19 @@
+{
+  "name": "4G-Car",
+  "short_name": "4G-Car",
+  "description": "4G-Car 网页控车原型",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F5F7FB",
+  "theme_color": "#F5F7FB",
+  "icons": [
+    {
+      "src": "./icon.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

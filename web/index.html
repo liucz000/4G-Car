@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="4G-Car">
+  <meta name="theme-color" content="#F5F7FB">
+  <title>4G-Car</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icon.png">
+  <link rel="icon" href="./icon.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="app">
+    <header class="header">
+      <div class="header-top">
+        <div class="device-line">
+          <span id="tvDeviceName" class="device-name">未初始</span>
+          <span id="onlineDot" class="status-dot offline hidden"></span>
+          <span id="tvOnlineStatus" class="online-text hidden"></span>
+        </div>
+        <button id="btnMenu" class="menu-btn" type="button" aria-label="更多">⋯</button>
+      </div>
+      <div class="status-line">
+        <span class="chip voltage-chip">
+          <span id="batteryIcon" class="chip-icon"></span>
+          <span id="tvVoltage">电压：-</span>
+        </span>
+        <span class="chip status-pill"><span id="lockDot" class="pill-dot"></span><span id="tvDoorLockStatus">已上锁</span></span>
+        <span class="chip status-pill"><span id="powerDot" class="pill-dot"></span><span id="tvPowerStatus">未通电</span></span>
+      </div>
+    </header>
+
+    <main class="content">
+      <section class="hero-card" aria-hidden="true">
+        <svg class="hero-bg" viewBox="0 0 900 545" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="hgTop" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#FFFFFF"/>
+              <stop offset="1" stop-color="#F7F9FD"/>
+            </linearGradient>
+            <linearGradient id="hgRoad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#E9EEF5"/>
+              <stop offset="1" stop-color="#CCD8E7"/>
+            </linearGradient>
+            <radialGradient id="hgShadow" cx="0.5" cy="0.5" r="0.5">
+              <stop offset="0" stop-color="#2A3444" stop-opacity="0.22"/>
+              <stop offset="1" stop-color="#2A3444" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="hgWheel" cx="0.5" cy="0.5" r="0.5">
+              <stop offset="0" stop-color="#2A3444" stop-opacity="0.44"/>
+              <stop offset="1" stop-color="#2A3444" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <rect width="900" height="545" fill="url(#hgTop)"/>
+          <path d="M-40,451 L940,255 L940,520 L-40,716 Z" fill="url(#hgRoad)"/>
+          <path d="M-40,451 L940,255 L940,262 L-40,459 Z" fill="#DCE4EF"/>
+          <path d="M-40,443 L940,247 L940,255 L-40,451 Z" fill="#FFFFFF"/>
+          <path d="M-40,707 L940,511 L940,520 L-40,716 Z" fill="#DCE4EF"/>
+          <path d="M-40,700 L940,504 L940,512 L-40,708 Z" fill="#FFFFFF"/>
+          <g fill="none" stroke="#F5FAFF" stroke-linecap="round">
+            <path d="M-30,619 L70,599" stroke-width="10"/>
+            <path d="M120,589 L195,574" stroke-width="8.5"/>
+            <path d="M245,564 L310,551" stroke-width="7.5"/>
+            <path d="M360,541 L415,530" stroke-width="6.5"/>
+            <path d="M462,521 L510,511" stroke-width="5.8"/>
+            <path d="M555,502 L596,494" stroke-width="5"/>
+            <path d="M638,485 L674,478" stroke-width="4.4"/>
+            <path d="M714,470 L744,464" stroke-width="3.8"/>
+            <path d="M782,457 L808,451" stroke-width="3.2"/>
+            <path d="M845,444 L867,440" stroke-width="2.8"/>
+            <path d="M902,433 L920,429" stroke-width="2.4"/>
+          </g>
+          <g transform="rotate(-13 520 468)">
+            <ellipse cx="520" cy="468" rx="250" ry="43" fill="url(#hgShadow)"/>
+          </g>
+          <ellipse cx="435" cy="493" rx="65" ry="11" fill="url(#hgWheel)"/>
+          <ellipse cx="655" cy="441" rx="55" ry="9" fill="url(#hgWheel)"/>
+        </svg>
+        <img class="hero-car" src="./hero_car.png" alt="">
+      </section>
+
+      <section class="controls">
+        <div class="tiles">
+          <button id="tile0" class="tile" type="button"></button>
+          <button id="tile1" class="tile" type="button"></button>
+          <button id="tile2" class="tile" type="button"></button>
+          <button id="tile3" class="tile" type="button"></button>
+          <button id="btnCenter" class="center-btn" type="button">
+            <span id="centerLabel" class="center-label">启动</span>
+            <span class="center-divider"></span>
+            <span id="centerSub" class="center-sub">START</span>
+          </button>
+        </div>
+
+        <div class="section-label">自定义</div>
+        <button id="tile6" class="pill" type="button"></button>
+        <button id="tile7" class="pill" type="button"></button>
+      </section>
+
+      <section id="logSection" class="log-section hidden">
+        <div class="log-head">
+          <span>运行日志</span>
+          <button id="btnClearLog" class="link-btn" type="button">清空</button>
+        </div>
+        <pre id="logContent" class="log-content"></pre>
+      </section>
+    </main>
+  </div>
+
+  <div id="loginOverlay" class="overlay hidden">
+    <div class="dialog-card">
+      <div class="dialog-title">登录</div>
+      <input id="loginPhone" class="dialog-input" type="tel" inputmode="numeric" autocomplete="username" placeholder="手机号">
+      <input id="loginPassword" class="dialog-input" type="password" autocomplete="current-password" placeholder="密码">
+      <div id="loginError" class="dialog-error"></div>
+      <button id="btnLogin" class="btn-primary" type="button">登录</button>
+      <div class="dialog-note">仅本机保存登录令牌，不保存密码</div>
+    </div>
+  </div>
+
+  <div id="modalRoot" class="modal-root"></div>
+  <div id="toast" class="toast"></div>
+
+  <script src="./vendor/mqtt.min.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
