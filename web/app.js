@@ -417,7 +417,9 @@
       keyPowerState: null,
       engineRunning: null,
       washActive: null,
-      onlineState: null
+      onlineState: null,
+      rssiValue: null,
+      rssiPercent: null
     };
   }
 
@@ -604,6 +606,7 @@
   function isStatusFeedbackPush(push) {
     if (!push) return false;
     return isVoltageFeedback(push) ||
+      isModuleSignalFeedbackPush(push) ||
       isKeyPowerSwitchFeedback(push) ||
       isChannelSwitchFeedback(push) ||
       isInterlockFeedback(push) ||
@@ -725,6 +728,36 @@
     return true;
   }
 
+  function isModuleSignalFeedbackPush(push) {
+    if (!push || !push.data) return false;
+    const op = push.data.op;
+    return (op === 311 || op === 61) && push.data.rssi != null;
+  }
+
+  function parseLeadingInt(rawValue) {
+    const text = rawValue == null ? '' : String(rawValue).trim();
+    const match = /^[+-]?\d+/.exec(text);
+    if (!match) return null;
+    const value = Number(match[0]);
+    return Number.isFinite(value) ? value : null;
+  }
+
+  function applyModuleSignal(runtime, rawValue) {
+    const value = parseLeadingInt(rawValue);
+    if (value === null || value < 0) return false;
+    const percent = Math.min(100, Math.floor((value * 100) / 31));
+    let changed = false;
+    if (runtime.rssiValue !== value) {
+      runtime.rssiValue = value;
+      changed = true;
+    }
+    if (runtime.rssiPercent !== percent) {
+      runtime.rssiPercent = percent;
+      changed = true;
+    }
+    return changed;
+  }
+
   function applyIncomingPayload(runtime, push) {
     if (!push) return false;
 
@@ -740,6 +773,10 @@
     if (!push.data) return false;
     const data = push.data;
     let changed = false;
+
+    if (isModuleSignalFeedbackPush(push)) {
+      return applyModuleSignal(runtime, data.rssi);
+    }
 
     if (isVoltageFeedback(push)) {
       runtime.rawVoltageValue = data.val0;
@@ -883,10 +920,15 @@
         if (state.runtime !== this.runtime) return;
         try {
           this.publishHomeConfig();
+          this.requestModuleSignal();
         } catch (e) {
-          log('发送采样配置失败：' + (e && e.message ? e.message : e));
+          log('发送初始化配置失败：' + (e && e.message ? e.message : e));
         }
       }, 200);
+    }
+
+    requestModuleSignal() {
+      this.publishManagement({ op: 31 });
     }
 
     queryStatus() {
@@ -1530,6 +1572,45 @@
     $('tvVoltage').textContent = '电压：' + voltage;
   }
 
+  function resolveSignalLevel(percent) {
+    if (percent == null) return 0;
+    if (percent <= 40) return 1;
+    if (percent <= 55) return 2;
+    if (percent <= 80) return 3;
+    return 4;
+  }
+
+  function renderSignalIcon(level) {
+    const bars = [
+      [3, 16, 3, 4],
+      [8, 12, 3, 8],
+      [13, 8, 3, 12],
+      [18, 4, 3, 16]
+    ];
+    let content = '';
+    for (let i = 0; i < bars.length; i++) {
+      const bar = bars[i];
+      const fill = i < level ? '#2F6BFF' : '#CBD5E1';
+      content += '<rect x="' + bar[0] + '" y="' + bar[1] + '" width="' + bar[2] + '" height="' + bar[3] + '" rx="1" fill="' + fill + '"/>';
+    }
+    return '<svg viewBox="0 0 24 24" aria-hidden="true">' + content + '</svg>';
+  }
+
+  function updateSignalText() {
+    const runtime = state.runtime;
+    const value = runtime && runtime.rssiValue != null ? runtime.rssiValue : null;
+    const level = resolveSignalLevel(runtime ? runtime.rssiPercent : null);
+    const icon = $('signalIcon');
+    if (icon) icon.innerHTML = renderSignalIcon(level);
+    const label = $('tvSignal');
+    if (label) label.textContent = '4G';
+    const chip = $('signalChip');
+    if (chip) {
+      chip.setAttribute('aria-label', value == null ? '模块信号未知' : '模块信号 ' + value + '，最大 31，' + level + ' 格');
+      chip.title = value == null ? '模块信号未知' : '模块信号 ' + value + ' / 31';
+    }
+  }
+
   function updateVehicleStatusViews() {
     const channels = state.runtime ? state.runtime.channels : null;
     let channelLocked = null;
@@ -1632,6 +1713,7 @@
     bindCustomButton($('tile7'), WASH_BINDING_SLOT, true);
     updateCenterUI();
     updateVoltageText();
+    updateSignalText();
     updateVehicleStatusViews();
     updateHeader();
   }
