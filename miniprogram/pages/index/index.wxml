@@ -74,6 +74,7 @@
           bindtap="onTileTap"
           bindlongpress="onTileLongPress"
         >
+          <view class="tile-indicator" wx:if="{{item.active}}"></view>
           <view class="tile-icon-wrap">
             <image class="tile-icon" src="{{item.icon}}"></image>
           </view>
@@ -157,7 +158,7 @@
       <view class="car-prompt-row" bindtap="onCopyCarPrompt">
         <view class="car-prompt-main">
           <text class="car-prompt-label">AI 车模生成提示词</text>
-          <text class="car-prompt-sub">透明背景 · 无车标 · 无投影</text>
+          <text class="car-prompt-sub">将 xxxx 换成车型 · 透明背景 PNG</text>
         </view>
         <text class="car-prompt-action">复制</text>
       </view>
@@ -264,4 +265,3 @@
 
   <canvas type="2d" id="carCanvas" class="car-canvas"></canvas>
 </view>
-
