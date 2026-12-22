@@ -5,7 +5,7 @@ const CLIENT_ID = 'client_2';
 const CLIENT_SECRET = '123456';
 const MQTT_URL = 'wss://www.leedaw.com:9830/mqtt';
 const MQTT_USERNAME = 'iotuser';
-const MQTT_PASSWORD = 'esp8266123!@#';
+const MQTT_PASSWORD = 'esp6123!@#';
 
 const WINDOW_UP = 1001;
 const WINDOW_DOWN = 1002;
@@ -45,8 +45,7 @@ const PLACEHOLDER_CAR = {
   file: '/assets/cars/car-placeholder.svg',
   width: 1000,
   height: 542,
-  placeholder: true,
-  shadow: { front: { x: 454, y: 525 }, rear: { x: 894, y: 449 } }
+  placeholder: true
 };
 
 const CAR_PROMPT = '生成一辆通用现代紧凑型SUV的透明背景车模，前左45°视角，车头朝画面左侧，整车完整居中，前后车轮完整可见，车身宽度约占画面90%，横版构图（约1000×542）。珍珠白车漆，深色车窗，黑色轮胎，银色多辐轮毂，干净精致的半写实3D汽车渲染质感，柔和棚拍高光，边缘清晰。完全通用设计：不要任何品牌车标、格栅徽标、车牌、文字、水印；不要地面、道路、背景和投影，背景必须是纯透明PNG。';
