@@ -504,57 +504,6 @@ button {
 
 .license-overlay { z-index: 60; }
 
-.license-device {
-  margin-top: 16px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: linear-gradient(180deg, #F8FAFD 0%, #EEF3FA 100%);
-  border: 1px solid var(--stroke);
-}
-
-.license-device-label {
-  font-size: 12px;
-  font-weight: 600;
-  color: #64748B;
-}
-
-.license-device-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: 6px;
-}
-
-.license-device-code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 21px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  color: #0F172A;
-  user-select: text;
-  -webkit-user-select: text;
-}
-
-.license-copy {
-  flex: none;
-  border: 0;
-  border-radius: 9px;
-  padding: 6px 11px;
-  background: #EEF4FF;
-  color: var(--accent);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.license-copy:active { background: #E0ECFF; }
-
-.license-device-tip {
-  margin-top: 6px;
-  font-size: 11px;
-  color: #94A3B8;
-}
-
 .license-input {
   text-align: center;
   text-transform: uppercase;

@@ -95,7 +95,6 @@
     controller: null,
     loginBusy: false,
     licensed: false,
-    deviceCode: '',
     activatingLicense: false
   };
 
@@ -2059,13 +2058,11 @@
     if (overlay) overlay.classList.add('hidden');
   }
 
-  function showLicenseOverlay(deviceCode) {
+  function showLicenseOverlay() {
     hideLoginOverlay();
     const overlay = $('licenseOverlay');
     if (!overlay) return;
     overlay.classList.remove('hidden');
-    const codeEl = $('licenseDeviceCode');
-    if (codeEl) codeEl.textContent = deviceCode || '--------';
     const errorEl = $('licenseError');
     if (errorEl) errorEl.textContent = '';
     const input = $('licenseInput');
@@ -2079,7 +2076,7 @@
 
   function ensureLicensed() {
     if (state.licensed) return true;
-    showLicenseOverlay(state.deviceCode);
+    showLicenseOverlay();
     return false;
   }
 
@@ -2087,25 +2084,24 @@
     const license = window.FgcLicense;
     if (!license) {
       state.licensed = false;
-      showLicenseOverlay('');
+      showLicenseOverlay();
       const errorEl = $('licenseError');
       if (errorEl) errorEl.textContent = '授权模块未加载';
       return;
     }
     try {
       const result = await license.init();
-      state.deviceCode = result && result.deviceCode ? result.deviceCode : '';
       if (result && result.licensed) {
         state.licensed = true;
         hideLicenseOverlay();
         maybeShowDevicePrompt();
       } else {
         state.licensed = false;
-        showLicenseOverlay(state.deviceCode);
+        showLicenseOverlay();
       }
     } catch (e) {
       state.licensed = false;
-      showLicenseOverlay('');
+      showLicenseOverlay();
       const message = errMsg(e);
       const errorEl = $('licenseError');
       if (errorEl) errorEl.textContent = message;
@@ -2140,8 +2136,7 @@
         return;
       }
       state.licensed = true;
-      if (result.deviceCode) state.deviceCode = result.deviceCode;
-      log('授权成功，设备码：' + state.deviceCode);
+      log('授权成功');
       hideLicenseOverlay();
       toast('授权成功');
       maybeShowDevicePrompt();
@@ -2167,25 +2162,6 @@
       });
       input.addEventListener('keydown', (event) => {
         if (event.key === 'Enter') doActivateLicense();
-      });
-    }
-    const copyBtn = $('btnCopyDeviceCode');
-    if (copyBtn) {
-      copyBtn.addEventListener('click', async () => {
-        const deviceCode = state.deviceCode;
-        if (!deviceCode) {
-          toast('设备码暂不可用');
-          return;
-        }
-        try {
-          if (!navigator.clipboard || !navigator.clipboard.writeText) {
-            throw new Error('clipboard unavailable');
-          }
-          await navigator.clipboard.writeText(deviceCode);
-          toast('设备码已复制');
-        } catch (ignored) {
-          toast('请长按设备码手动复制');
-        }
       });
     }
   }
