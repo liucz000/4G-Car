@@ -1,4 +1,4 @@
-<view class="page" style="padding-top: {{statusBarHeight + 8}}px;">
+<view class="page" style="padding-top: {{statusBarHeight + 24}}px;">
   <view class="bg-glow bg-glow-a"></view>
   <view class="bg-glow bg-glow-b"></view>
 
@@ -6,7 +6,7 @@
     <view class="brand">
       <view class="brand-mark"><view class="brand-mark-dot"></view></view>
       <view class="brand-text">
-        <text class="brand-name">4G-Car</text>
+        <text class="brand-name">无限控车</text>
         <text class="brand-sub">车辆远程控制</text>
       </view>
     </view>
@@ -65,45 +65,34 @@
 
   <view class="control-card">
     <view class="control-grid">
-      <view
-        wx:for="{{tiles}}"
-        wx:key="key"
-        class="tile {{item.active ? 'active' : ''}}"
-        data-slot="{{item.slot}}"
-        bindtap="onTileTap"
-        bindlongpress="onTileLongPress"
-      >
-        <image class="tile-icon" src="{{item.icon}}"></image>
-        <text class="tile-label">{{item.label}}</text>
-        <text class="tile-sub">{{item.sub}}</text>
+      <view class="tiles-panel">
+        <view
+          wx:for="{{allTiles}}"
+          wx:key="key"
+          class="tile {{item.active ? 'active' : ''}}"
+          data-slot="{{item.slot}}"
+          bindtap="onTileTap"
+          bindlongpress="onTileLongPress"
+        >
+          <image class="tile-icon" src="{{item.icon}}"></image>
+          <text class="tile-label">{{item.label}}</text>
+          <text class="tile-sub">{{item.sub}}</text>
+        </view>
       </view>
 
-      <view class="center-wrap">
-        <view class="center-btn {{centerActive ? 'active' : ''}} {{centerRunning ? 'running' : ''}}" bindtap="onCenterTap">
-          <view class="center-ring">
-            <image class="center-icon" src="/assets/icons/power.png"></image>
+      <view class="engine-panel">
+        <view class="engine-btn start-btn {{centerActive ? 'active' : ''}} {{centerRunning ? 'running' : ''}}" bindtap="onStartTap">
+          <view class="engine-icon-wrap">
+            <image class="engine-icon" src="/assets/icons/power.png"></image>
           </view>
-          <text class="center-label">{{centerLabel}}</text>
-          <text class="center-sub">{{centerSub}}</text>
+          <text class="engine-label">{{startLabel}}</text>
+          <text class="engine-sub">START</text>
         </view>
-      </view>
-    </view>
-
-    <view class="custom-row">
-      <view
-        wx:for="{{customTiles}}"
-        wx:key="key"
-        class="custom-tile {{item.active ? 'active' : ''}}"
-        data-slot="{{item.slot}}"
-        bindtap="onTileTap"
-        bindlongpress="onTileLongPress"
-      >
-        <image class="custom-icon" src="{{item.icon}}"></image>
-        <view class="custom-text">
-          <text class="custom-label">{{item.label}}</text>
-          <text class="custom-sub">{{item.sub}}</text>
+        <view class="engine-btn stop-btn {{centerActive ? 'active' : ''}} {{centerRunning ? 'running' : ''}}" bindtap="onStopTap">
+          <image class="engine-icon small" src="/assets/icons/power.png"></image>
+          <text class="engine-label stop-label">{{stopLabel}}</text>
+          <text class="engine-sub">STOP</text>
         </view>
-        <text class="custom-hold">长按绑定</text>
       </view>
     </view>
   </view>

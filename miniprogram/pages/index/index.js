@@ -56,6 +56,9 @@ Page({
     showCarPicker: false,
     tiles: [],
     customTiles: [],
+    allTiles: [],
+    startLabel: '启动',
+    stopLabel: '熄火',
     refreshing: false,
     showDevicePicker: false,
     deviceLoading: false,
@@ -102,8 +105,38 @@ Page({
         this.mqtt.start();
       } catch (ignored) {
       }
-      this.refreshView();
+      if (api.storageGet('fgc_settings_dirty', '') === '1') {
+        api.storageSet('fgc_settings_dirty', null);
+        this.reloadScnConfig();
+      } else {
+        this.refreshView();
+      }
     }
+  },
+
+  reloadScnConfig() {
+    const id = this.deviceId;
+    if (!id || !this.runtime) return;
+    api.loadScnConf(id).then((data) => {
+      if (this.deviceId !== id || !this.runtime) return;
+      const root = data && data.scnConf ? proto.parseJsonObject(data.scnConf) : null;
+      if (root) this.scnRoot = root;
+      if (data && data.tps) proto.mergeTpsTopics(this.runtime, data.tps, this.runtime.deviceCode);
+      if (data && data.dev && data.dev.devName) {
+        const name = String(data.dev.devName).trim();
+        if (name) {
+          this.deviceName = name;
+          this.setData({ deviceName: name });
+        }
+      }
+      const lpc = api.storageGet(conf.STORAGE.lockPowerCut(id), '');
+      this.lockPowerCutOverride = lpc === '' || lpc === null ? null : (lpc === '1' || lpc === 'true');
+      this.parseFunctionNames(root);
+      this.refreshView();
+    }).catch((err) => {
+      this.log('刷新按钮设置失败：' + ((err && err.message) || err));
+      this.refreshView();
+    });
   },
 
   onUnload() {
@@ -135,6 +168,7 @@ Page({
       .map((v) => String(v).padStart(2, '0')).join(':');
     this.logs.push('[' + stamp + '] ' + message);
     if (this.logs.length > 250) this.logs = this.logs.slice(-200);
+    api.storageSet('fgc_logs', this.logs.slice(-150));
     if (this.data.showLog) this.setData({ logText: this.logs.join('\n') });
   },
 
@@ -299,7 +333,10 @@ Page({
           centerSub: 'START',
           centerActive: false,
           tiles: [],
-          customTiles: []
+          customTiles: [],
+          allTiles: [],
+          startLabel: '启动',
+          stopLabel: '熄火'
         });
         this.toast('设备不在线');
         return;
@@ -568,7 +605,7 @@ Page({
   refreshView() {
     const runtime = this.runtime;
     if (!runtime) {
-      this.setData({ tiles: [], customTiles: [] });
+      this.setData({ tiles: [], customTiles: [], allTiles: [] });
       return;
     }
     const occupied = new Set();
@@ -637,6 +674,16 @@ Page({
         Object.assign({ key: 't6' }, tile6),
         Object.assign({ key: 't7' }, tile7)
       ],
+      allTiles: [
+        Object.assign({ key: 't0' }, tile0),
+        Object.assign({ key: 't1' }, tile1),
+        Object.assign({ key: 't2' }, tile2),
+        Object.assign({ key: 't3' }, tile3),
+        Object.assign({ key: 't6' }, tile6),
+        Object.assign({ key: 't7' }, tile7)
+      ],
+      startLabel: this.functionTitle(conf.FLOW_START),
+      stopLabel: this.functionTitle(conf.FLOW_STOP),
       lockPowerCut
     });
   },
@@ -802,10 +849,20 @@ Page({
     this.executeCenterScene(!this.data.centerActive);
   },
 
+  onStartTap() {
+    if (this.data.centerRunning) return;
+    this.executeCenterScene(true);
+  },
+
+  onStopTap() {
+    if (this.data.centerRunning) return;
+    this.executeCenterScene(false);
+  },
+
   onTileTap(e) {
     if (Date.now() - (this.lastLongPressAt || 0) < 650) return;
     const slot = Number(e.currentTarget.dataset.slot);
-    const all = this.data.tiles.concat(this.data.customTiles);
+    const all = this.data.allTiles.length > 0 ? this.data.allTiles : this.data.tiles.concat(this.data.customTiles);
     const descriptor = all.find((item) => item.slot === slot);
     this.executeDescriptor(descriptor);
   },
@@ -964,19 +1021,26 @@ Page({
   },
 
   onMenuTap() {
-    const items = ['刷新数据', '切换设备', '锁车断电', '运行日志', '设备复位', '退出账号'];
+    const items = ['刷新数据', '切换设备', '按钮设置', '设备复位', '退出账号'];
     wx.showActionSheet({
       itemList: items,
       success: (res) => {
         const index = res.tapIndex;
         if (index === 0) this.refreshData();
         else if (index === 1) this.openDevicePicker(false);
-        else if (index === 2) this.toggleLockPowerCut();
-        else if (index === 3) this.openLog();
-        else if (index === 4) this.confirmResetDevice();
-        else if (index === 5) this.logoutAccount();
+        else if (index === 2) this.openSettings();
+        else if (index === 3) this.confirmResetDevice();
+        else if (index === 4) this.logoutAccount();
       }
     });
+  },
+
+  openSettings() {
+    if (!this.deviceId) {
+      this.toast('请先选择设备');
+      return;
+    }
+    wx.navigateTo({ url: '/pages/settings/settings' });
   },
 
   toggleLockPowerCut() {
@@ -1052,6 +1116,9 @@ Page({
           centerSub: 'START',
           tiles: [],
           customTiles: [],
+          allTiles: [],
+          startLabel: '启动',
+          stopLabel: '熄火',
           showDevicePicker: false,
           showLog: false
         });

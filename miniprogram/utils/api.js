@@ -175,8 +175,12 @@ async function sendSceneRequest(body) {
   return apiRequest('scn/handle', { body });
 }
 
+async function saveConf(payload) {
+  return apiRequest('device/saveConf', { body: payload });
+}
+
 module.exports = {
   loadSession, getSession, clearSession, apiRequest, login,
-  fetchDeviceList, queryDeviceConfig, loadScnConf, sendSceneRequest,
+  fetchDeviceList, queryDeviceConfig, loadScnConf, sendSceneRequest, saveConf,
   storageGet, storageSet
 };

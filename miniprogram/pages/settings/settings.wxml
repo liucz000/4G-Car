@@ -1,0 +1,68 @@
+<view class="settings-page" style="padding-top: {{statusBarHeight + 10}}px;">
+  <view class="settings-header">
+    <view class="back-btn" bindtap="onBack">‹</view>
+    <text class="header-title">按钮设置</text>
+    <view class="header-placeholder"></view>
+  </view>
+
+  <view wx:if="{{loading}}" class="state-card">
+    <view class="loading-spinner"></view>
+    <text class="state-text">正在加载配置…</text>
+  </view>
+
+  <view wx:elif="{{loadError}}" class="state-card">
+    <text class="state-text error">{{loadError}}</text>
+    <button class="secondary-btn" bindtap="loadConfig">重新加载</button>
+  </view>
+
+  <block wx:else>
+    <view class="section-card">
+      <text class="section-title">设备</text>
+      <view class="field-row">
+        <text class="field-label">设备名称</text>
+        <input class="field-input" value="{{deviceName}}" placeholder="设备名称" bindinput="onDeviceNameInput" />
+      </view>
+    </view>
+
+    <view class="section-card">
+      <text class="section-title">按钮名称</text>
+      <view class="field-row" wx:for="{{fields}}" wx:key="key">
+        <text class="field-label">{{item.label}}</text>
+        <input class="field-input" value="{{item.value}}" data-index="{{index}}" placeholder="{{item.fallback}}" bindinput="onNameInput" />
+      </view>
+    </view>
+
+    <view class="section-card">
+      <view class="switch-row">
+        <view class="switch-text">
+          <text class="field-label">锁车断电</text>
+          <text class="field-hint">仅在本机生效，锁车时是否同时断电</text>
+        </view>
+        <switch checked="{{lockPowerCut}}" color="#2F6BFF" bindchange="onLockPowerCutChange" />
+      </view>
+    </view>
+
+    <view class="section-card">
+      <view class="link-row" bindtap="openLog">
+        <text class="field-label">运行日志</text>
+        <text class="link-arrow">查看 ›</text>
+      </view>
+    </view>
+
+    <view class="bottom-space"></view>
+  </block>
+
+  <view class="save-bar" wx:if="{{!loading && !loadError}}">
+    <button class="primary-btn {{saving ? 'disabled' : ''}}" bindtap="onSave">{{saving ? '保存中…' : '保存设置'}}</button>
+  </view>
+
+  <view class="mask" wx:if="{{showLog}}" bindtap="closeLog">
+    <view class="modal-card log-card" catchtap="noop">
+      <text class="modal-title">运行日志</text>
+      <scroll-view class="log-box" scroll-y>
+        <text class="log-text" user-select>{{logText}}</text>
+      </scroll-view>
+      <button class="secondary-btn" bindtap="closeLog">关闭</button>
+    </view>
+  </view>
+</view>
