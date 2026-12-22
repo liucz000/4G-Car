@@ -41,8 +41,8 @@ const STORAGE = {
 
 const PLACEHOLDER_CAR = {
   id: '__placeholder__',
-  name: '通用车模',
-  file: '/assets/cars/car-placeholder.svg',
+  name: '长安CS55',
+  file: '/assets/cars/car-cs55.svg',
   width: 1000,
   height: 542,
   placeholder: true
