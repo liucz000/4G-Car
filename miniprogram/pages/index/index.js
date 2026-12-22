@@ -22,6 +22,52 @@ function channelIcon(channel) {
   return conf.ICONS.multi;
 }
 
+
+const CAR_OUT_W = 1000;
+const CAR_OUT_H = 542;
+const CAR_ALPHA_THRESHOLD = 64;
+
+function isCancelError(err) {
+  const text = String((err && (err.errMsg || err.message)) || '');
+  return text.indexOf('cancel') >= 0 || text.indexOf('取消') >= 0;
+}
+
+function scanCarAlpha(imageData, width, height) {
+  const data = imageData && imageData.data;
+  if (!data || data.length < width * height * 4) return null;
+  const threshold = CAR_ALPHA_THRESHOLD;
+  let x0 = width;
+  let y0 = height;
+  let x1 = -1;
+  let y1 = -1;
+  let transparent = 0;
+  for (let y = 0; y < height; y++) {
+    const row = y * width * 4;
+    for (let x = 0; x < width; x++) {
+      const alpha = data[row + x * 4 + 3];
+      if (alpha < 16) transparent++;
+      if (alpha > threshold) {
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+    }
+  }
+  if (x1 < 0) return null;
+  return {
+    x0, y0, x1, y1,
+    transparentRatio: transparent / (width * height)
+  };
+}
+
+function nextCarName(cars) {
+  const names = (cars || []).map((car) => car && car.name);
+  let index = 1;
+  while (names.indexOf('我的车模 ' + index) >= 0) index++;
+  return '我的车模 ' + index;
+}
+
 Page({
   data: {
     statusBarHeight: 20,
@@ -49,10 +95,14 @@ Page({
     centerSub: 'START',
     centerActive: false,
     centerRunning: false,
-    carIndex: 0,
-    carSrc: conf.CAR_MODELS[0].file,
-    carName: conf.CAR_MODELS[0].name,
-    carModels: conf.CAR_MODELS,
+    carId: conf.PLACEHOLDER_CAR.id,
+    carSrc: conf.PLACEHOLDER_CAR.file,
+    carName: conf.PLACEHOLDER_CAR.name,
+    carTip: '点击上传你的专属车模',
+    carModels: [],
+    isPlaceholderCar: true,
+    hasCustomCar: false,
+    uploadingCar: false,
     showCarPicker: false,
     tiles: [],
     customTiles: [],
@@ -75,8 +125,6 @@ Page({
 
   onLoad() {
     const info = wx.getSystemInfoSync();
-    const storedCar = Number(api.storageGet(conf.STORAGE.carModel, 0));
-    const carIndex = storedCar >= 0 && storedCar < conf.CAR_MODELS.length ? storedCar : 0;
     this.bindings = {};
     this.functionNames = {};
     this.logs = [];
@@ -85,12 +133,10 @@ Page({
     this.pendingConfigSync = false;
     this.lastLongPressAt = 0;
     this.lastCarLongPressAt = 0;
-    this.setData({
-      statusBarHeight: info.statusBarHeight || 20,
-      carIndex,
-      carSrc: conf.CAR_MODELS[carIndex].file,
-      carName: conf.CAR_MODELS[carIndex].name
-    });
+    this._cars = [];
+    this.uploadingCar = false;
+    this.setData({ statusBarHeight: info.statusBarHeight || 20 });
+    this.loadCarGarage();
     if (!lic.init()) {
       this.setData({ licensed: false, showLicense: true });
       return;
@@ -985,9 +1031,69 @@ Page({
   noop() {
   },
 
+  loadCarGarage() {
+    const saved = api.storageGet(conf.STORAGE.customCars, []);
+    const savedList = Array.isArray(saved) ? saved : [];
+    let cars = savedList.filter((car) => car && car.id && car.file);
+    try {
+      const fs = wx.getFileSystemManager();
+      cars = cars.filter((car) => {
+        try {
+          fs.accessSync(car.file);
+          return true;
+        } catch (ignored) {
+          return false;
+        }
+      });
+    } catch (ignored) {
+    }
+    const activeId = String(api.storageGet(conf.STORAGE.activeCar, '') || '');
+    this.refreshCarView(cars, activeId);
+    if (cars.length !== savedList.length) api.storageSet(conf.STORAGE.customCars, cars);
+  },
+
+  refreshCarView(cars, activeId) {
+    const list = Array.isArray(cars) ? cars : [];
+    const active = list.find((car) => car.id === activeId) || conf.PLACEHOLDER_CAR;
+    const activeIdFinal = active.id === conf.PLACEHOLDER_CAR.id ? '' : active.id;
+    this._cars = list;
+    api.storageSet(conf.STORAGE.customCars, list);
+    api.storageSet(conf.STORAGE.activeCar, activeIdFinal);
+    const isPlaceholder = active.id === conf.PLACEHOLDER_CAR.id;
+    const options = [{
+      id: conf.PLACEHOLDER_CAR.id,
+      name: '通用车模',
+      file: conf.PLACEHOLDER_CAR.file,
+      builtin: true,
+      active: isPlaceholder
+    }].concat(list.map((car) => ({
+      id: car.id,
+      name: car.name || '我的车模',
+      file: car.file,
+      builtin: false,
+      active: car.id === active.id
+    })));
+    let tip = '长按管理或切换车模';
+    if (isPlaceholder) tip = list.length ? '点击切换已上传车模' : '点击上传你的专属车模';
+    this.setData({
+      carId: active.id,
+      carSrc: active.file,
+      carName: active.name || '通用车模',
+      carTip: tip,
+      carModels: options,
+      isPlaceholderCar: isPlaceholder,
+      hasCustomCar: list.length > 0
+    });
+  },
+
   onCarTap() {
     if (Date.now() - (this.lastCarLongPressAt || 0) < 650) return;
-    this.toast('长按车模可切换车型');
+    const cars = this._cars || [];
+    if (!cars.length || this.data.isPlaceholderCar) {
+      this.setData({ showCarPicker: true });
+      return;
+    }
+    this.toast('长按车模可管理或切换');
   },
 
   onCarLongPress() {
@@ -1000,15 +1106,265 @@ Page({
   },
 
   onPickCar(e) {
-    const index = Number(e.currentTarget.dataset.index);
-    if (!(index >= 0 && index < conf.CAR_MODELS.length)) return;
-    api.storageSet(conf.STORAGE.carModel, index);
-    this.setData({
-      carIndex: index,
-      carSrc: conf.CAR_MODELS[index].file,
-      carName: conf.CAR_MODELS[index].name,
-      showCarPicker: false
+    const id = String(e.currentTarget.dataset.id || '');
+    if (!id) return;
+    const cars = this._cars || [];
+    if (id === conf.PLACEHOLDER_CAR.id) {
+      this.refreshCarView(cars, '');
+      this.setData({ showCarPicker: false });
+      return;
+    }
+    const car = cars.find((item) => item.id === id);
+    if (!car) return;
+    this.refreshCarView(cars, car.id);
+    this.setData({ showCarPicker: false });
+  },
+
+  onDeleteCarTap(e) {
+    const id = String(e.currentTarget.dataset.id || '');
+    const cars = this._cars || [];
+    const car = cars.find((item) => item.id === id);
+    if (!car) return;
+    wx.showModal({
+      title: '删除车模',
+      content: '确定删除“' + (car.name || '我的车模') + '”吗？',
+      confirmText: '删除',
+      confirmColor: '#D92D20',
+      success: (res) => {
+        if (!res.confirm) return;
+        const next = cars.filter((item) => item.id !== id);
+        const activeId = this.data.carId === id ? '' : this.data.carId;
+        try {
+          wx.getFileSystemManager().unlink({ filePath: car.file, fail: () => {} });
+        } catch (ignored) {
+        }
+        this.refreshCarView(next, activeId);
+        this.toast('已删除车模');
+      }
     });
+  },
+
+  onCopyCarPrompt() {
+    wx.setClipboardData({
+      data: conf.CAR_PROMPT,
+      success: () => this.toast('车模提示词已复制')
+    });
+  },
+
+  chooseCarImage() {
+    return new Promise((resolve, reject) => {
+      if (wx.chooseMedia) {
+        wx.chooseMedia({
+          count: 1,
+          mediaType: ['image'],
+          sourceType: ['album'],
+          sizeType: ['original'],
+          success: (res) => {
+            const file = res && res.tempFiles && res.tempFiles[0];
+            if (file && file.tempFilePath) resolve(file.tempFilePath);
+            else reject(new Error('没有选择图片'));
+          },
+          fail: (err) => reject(err || {})
+        });
+        return;
+      }
+      wx.chooseImage({
+        count: 1,
+        sizeType: ['original'],
+        sourceType: ['album'],
+        success: (res) => {
+          const path = res && res.tempFilePaths && res.tempFilePaths[0];
+          if (path) resolve(path);
+          else reject(new Error('没有选择图片'));
+        },
+        fail: (err) => reject(err || {})
+      });
+    });
+  },
+
+  getCarCanvas() {
+    if (this.carCanvasNode) return Promise.resolve(this.carCanvasNode);
+    return new Promise((resolve, reject) => {
+      wx.createSelectorQuery().select('#carCanvas').fields({ node: true, size: true }).exec((res) => {
+        const node = res && res[0] && res[0].node;
+        if (!node) {
+          reject(new Error('画布初始化失败'));
+          return;
+        }
+        this.carCanvasNode = node;
+        resolve(node);
+      });
+    });
+  },
+
+  loadCarImage(canvas, src) {
+    return new Promise((resolve, reject) => {
+      const img = canvas.createImage();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('图片读取失败'));
+      img.src = src;
+    });
+  },
+
+  exportCarCanvas(canvas) {
+    return new Promise((resolve, reject) => {
+      wx.canvasToTempFilePath({
+        canvas,
+        destWidth: CAR_OUT_W,
+        destHeight: CAR_OUT_H,
+        fileType: 'png',
+        quality: 1,
+        success: (res) => {
+          if (res && res.tempFilePath) resolve(res.tempFilePath);
+          else reject(new Error('导出车模失败'));
+        },
+        fail: (err) => reject(new Error((err && err.errMsg) || '导出车模失败'))
+      });
+    });
+  },
+
+  async processCarImage(tempFilePath) {
+    const canvas = await this.getCarCanvas();
+    const img = await this.loadCarImage(canvas, tempFilePath);
+    const sw = Number(img.width) || 0;
+    const sh = Number(img.height) || 0;
+    if (!sw || !sh) throw new Error('无法读取图片尺寸');
+    const aScale = Math.min(480 / sw, 360 / sh);
+    const aw = Math.max(1, Math.round(sw * aScale));
+    const ah = Math.max(1, Math.round(sh * aScale));
+    canvas.width = aw;
+    canvas.height = ah;
+    let ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, aw, ah);
+    ctx.drawImage(img, 0, 0, aw, ah);
+    let pre;
+    try {
+      pre = scanCarAlpha(ctx.getImageData(0, 0, aw, ah), aw, ah);
+    } catch (err) {
+      throw new Error('当前微信版本暂不支持车模处理，请升级微信后重试');
+    }
+    if (!pre) throw new Error('未识别到车模主体');
+    if (pre.transparentRatio < 0.015) throw new Error('请上传透明背景车模（PNG）');
+    if ((pre.x1 - pre.x0 + 1) < aw * 0.2 || (pre.y1 - pre.y0 + 1) < ah * 0.15) {
+      throw new Error('车模主体过小，请重新生成');
+    }
+    const sx = Math.max(0, Math.floor(pre.x0 / aw * sw));
+    const sy = Math.max(0, Math.floor(pre.y0 / ah * sh));
+    const ex = Math.min(sw, Math.ceil((pre.x1 + 1) / aw * sw));
+    const ey = Math.min(sh, Math.ceil((pre.y1 + 1) / ah * sh));
+    const cw = ex - sx;
+    const ch = ey - sy;
+    if (cw < 2 || ch < 2) throw new Error('未识别到车模主体');
+
+    canvas.width = CAR_OUT_W;
+    canvas.height = CAR_OUT_H;
+    ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, CAR_OUT_W, CAR_OUT_H);
+    const marginX = 16;
+    const marginBottom = 16;
+    const maxW = CAR_OUT_W - marginX * 2;
+    const maxH = CAR_OUT_H - 8 - marginBottom;
+    const scale = Math.min(maxW / cw, maxH / ch);
+    const dw = Math.max(1, Math.round(cw * scale));
+    const dh = Math.max(1, Math.round(ch * scale));
+    const dx = Math.round((CAR_OUT_W - dw) / 2);
+    const dy = CAR_OUT_H - marginBottom - dh;
+    ctx.drawImage(img, sx, sy, cw, ch, dx, dy, dw, dh);
+    let scan;
+    try {
+      scan = scanCarAlpha(ctx.getImageData(0, 0, CAR_OUT_W, CAR_OUT_H), CAR_OUT_W, CAR_OUT_H);
+    } catch (err) {
+      throw new Error('当前微信版本暂不支持车模处理，请升级微信后重试');
+    }
+    if (!scan) throw new Error('未识别到车模主体');
+    const normalizedTempPath = await this.exportCarCanvas(canvas);
+    return {
+      tempFilePath: normalizedTempPath,
+      width: CAR_OUT_W,
+      height: CAR_OUT_H
+    };
+  },
+
+  persistCarImage(tempFilePath) {
+    return new Promise((resolve, reject) => {
+      let fs;
+      try {
+        fs = wx.getFileSystemManager();
+      } catch (err) {
+        reject(new Error('文件系统不可用'));
+        return;
+      }
+      const dir = wx.env.USER_DATA_PATH + '/cars';
+      try {
+        fs.accessSync(dir);
+      } catch (err) {
+        try {
+          fs.mkdirSync(dir, true);
+        } catch (mkErr) {
+          reject(new Error('无法创建车模目录'));
+          return;
+        }
+      }
+      const filePath = dir + '/car_' + Date.now() + '_' + Math.floor(Math.random() * 10000) + '.png';
+      const copyFile = () => {
+        fs.copyFile({
+          srcPath: tempFilePath,
+          destPath: filePath,
+          success: () => resolve(filePath),
+          fail: (copyErr) => reject(new Error((copyErr && copyErr.errMsg) || '保存车模失败'))
+        });
+      };
+      fs.saveFile({
+        tempFilePath,
+        filePath,
+        success: () => resolve(filePath),
+        fail: copyFile
+      });
+    });
+  },
+
+  async onUploadCar() {
+    if (this.uploadingCar) return;
+    if ((this._cars || []).length >= 6) {
+      this.toast('最多保存 6 个车模');
+      return;
+    }
+    let tempPath;
+    try {
+      tempPath = await this.chooseCarImage();
+    } catch (err) {
+      if (!isCancelError(err)) this.toast('选择图片失败');
+      return;
+    }
+    this.uploadingCar = true;
+    this.setData({ uploadingCar: true });
+    wx.showLoading({ title: '正在生成车模…', mask: true });
+    try {
+      const processed = await this.processCarImage(tempPath);
+      const savedPath = await this.persistCarImage(processed.tempFilePath);
+      const cars = (this._cars || []).slice();
+      const car = {
+        id: 'car_' + Date.now(),
+        name: nextCarName(cars),
+        file: savedPath,
+        width: processed.width,
+        height: processed.height,
+        createdAt: Date.now()
+      };
+      cars.unshift(car);
+      this.refreshCarView(cars, car.id);
+      this.setData({ showCarPicker: false });
+      wx.hideLoading();
+      this.toast('车模已更新');
+    } catch (err) {
+      wx.hideLoading();
+      const message = (err && err.message) || '车模处理失败';
+      this.toast(message);
+      this.log('上传车模失败：' + message);
+    } finally {
+      this.uploadingCar = false;
+      this.setData({ uploadingCar: false });
+    }
   },
 
   // ---------- 菜单 ----------
@@ -1143,3 +1499,4 @@ Page({
     });
   }
 });
+
