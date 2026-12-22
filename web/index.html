@@ -77,6 +77,25 @@
     </main>
   </div>
 
+  <div id="licenseOverlay" class="overlay license-overlay hidden">
+    <div class="dialog-card">
+      <div class="dialog-title">授权验证</div>
+      <div class="dialog-subtitle">请输入授权码后使用网页版</div>
+      <div class="license-device">
+        <div class="license-device-label">本机设备码</div>
+        <div class="license-device-row">
+          <span id="licenseDeviceCode" class="license-device-code">--------</span>
+          <button id="btnCopyDeviceCode" class="license-copy" type="button">复制</button>
+        </div>
+        <div class="license-device-tip">请将设备码发给管理员获取授权码</div>
+      </div>
+      <input id="licenseInput" class="dialog-input license-input" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="9" placeholder="XXXX-XXXX">
+      <div id="licenseError" class="dialog-error"></div>
+      <button id="btnActivateLicense" class="btn-primary" type="button">激活</button>
+      <div class="dialog-note">一个授权码仅对一台设备有效</div>
+    </div>
+  </div>
+
   <div id="loginOverlay" class="overlay hidden">
     <div class="dialog-card">
       <div class="dialog-title">登录</div>
@@ -92,6 +111,7 @@
   <div id="toast" class="toast"></div>
 
   <script src="./vendor/mqtt.min.js"></script>
+  <script src="./license.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

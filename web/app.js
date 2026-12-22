@@ -93,7 +93,10 @@
     logs: [],
     mqtt: null,
     controller: null,
-    loginBusy: false
+    loginBusy: false,
+    licensed: false,
+    deviceCode: '',
+    activatingLicense: false
   };
 
   const $ = (id) => document.getElementById(id);
@@ -2056,6 +2059,137 @@
     if (overlay) overlay.classList.add('hidden');
   }
 
+  function showLicenseOverlay(deviceCode) {
+    hideLoginOverlay();
+    const overlay = $('licenseOverlay');
+    if (!overlay) return;
+    overlay.classList.remove('hidden');
+    const codeEl = $('licenseDeviceCode');
+    if (codeEl) codeEl.textContent = deviceCode || '--------';
+    const errorEl = $('licenseError');
+    if (errorEl) errorEl.textContent = '';
+    const input = $('licenseInput');
+    if (input) input.value = '';
+  }
+
+  function hideLicenseOverlay() {
+    const overlay = $('licenseOverlay');
+    if (overlay) overlay.classList.add('hidden');
+  }
+
+  function ensureLicensed() {
+    if (state.licensed) return true;
+    showLicenseOverlay(state.deviceCode);
+    return false;
+  }
+
+  async function initLicenseGate() {
+    const license = window.FgcLicense;
+    if (!license) {
+      state.licensed = false;
+      showLicenseOverlay('');
+      const errorEl = $('licenseError');
+      if (errorEl) errorEl.textContent = '授权模块未加载';
+      return;
+    }
+    try {
+      const result = await license.init();
+      state.deviceCode = result && result.deviceCode ? result.deviceCode : '';
+      if (result && result.licensed) {
+        state.licensed = true;
+        hideLicenseOverlay();
+        maybeShowDevicePrompt();
+      } else {
+        state.licensed = false;
+        showLicenseOverlay(state.deviceCode);
+      }
+    } catch (e) {
+      state.licensed = false;
+      showLicenseOverlay('');
+      const message = errMsg(e);
+      const errorEl = $('licenseError');
+      if (errorEl) errorEl.textContent = message;
+      log('授权初始化失败：' + message);
+    }
+  }
+
+  async function doActivateLicense() {
+    if (state.activatingLicense) return;
+    const input = $('licenseInput');
+    const errorEl = $('licenseError');
+    const code = input ? input.value : '';
+    if (!String(code || '').trim()) {
+      if (errorEl) errorEl.textContent = '请输入授权码';
+      return;
+    }
+    const license = window.FgcLicense;
+    if (!license) {
+      if (errorEl) errorEl.textContent = '授权模块未加载';
+      return;
+    }
+    state.activatingLicense = true;
+    const button = $('btnActivateLicense');
+    if (button) button.disabled = true;
+    if (errorEl) errorEl.textContent = '';
+    try {
+      const result = await license.activate(code);
+      if (!result || !result.ok) {
+        const message = result && result.error ? result.error : '授权码无效';
+        if (errorEl) errorEl.textContent = message;
+        log('授权失败：' + message);
+        return;
+      }
+      state.licensed = true;
+      if (result.deviceCode) state.deviceCode = result.deviceCode;
+      log('授权成功，设备码：' + state.deviceCode);
+      hideLicenseOverlay();
+      toast('授权成功');
+      maybeShowDevicePrompt();
+    } catch (e) {
+      const message = errMsg(e);
+      if (errorEl) errorEl.textContent = message;
+      log('授权失败：' + message);
+    } finally {
+      state.activatingLicense = false;
+      if (button) button.disabled = false;
+    }
+  }
+
+  function bindLicenseUi() {
+    const activateBtn = $('btnActivateLicense');
+    if (activateBtn) activateBtn.addEventListener('click', doActivateLicense);
+    const input = $('licenseInput');
+    if (input) {
+      input.addEventListener('input', (event) => {
+        if (event && event.isComposing) return;
+        const raw = input.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+        input.value = raw.length > 4 ? raw.slice(0, 4) + '-' + raw.slice(4) : raw;
+      });
+      input.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') doActivateLicense();
+      });
+    }
+    const copyBtn = $('btnCopyDeviceCode');
+    if (copyBtn) {
+      copyBtn.addEventListener('click', async () => {
+        const deviceCode = state.deviceCode;
+        if (!deviceCode) {
+          toast('设备码暂不可用');
+          return;
+        }
+        try {
+          if (!navigator.clipboard || !navigator.clipboard.writeText) {
+            throw new Error('clipboard unavailable');
+          }
+          await navigator.clipboard.writeText(deviceCode);
+          toast('设备码已复制');
+        } catch (ignored) {
+          toast('请长按设备码手动复制');
+        }
+      });
+    }
+  }
+
   function showLoading(text) {
     const root = $('modalRoot');
     if (!root) return;
@@ -2339,6 +2473,7 @@
   }
 
   async function requestDeviceSelection() {
+    if (!ensureLicensed()) return;
     if (!state.token || !state.token.access_token) {
       showLoginOverlay();
       return;
@@ -2358,6 +2493,7 @@
   }
 
   async function loadDevice(devIdOverride) {
+    if (!ensureLicensed()) return;
     const devId = String(devIdOverride || storageGet(STORAGE.deviceId, '') || '').trim();
     if (!devId) {
       toast('请先绑定设备');
@@ -2893,6 +3029,7 @@
   }
 
   async function doLoginFromUi() {
+    if (!ensureLicensed()) return;
     if (state.loginBusy) return;
     const phone = $('loginPhone').value.trim();
     const password = $('loginPassword').value;
@@ -2946,6 +3083,7 @@
   }
 
   function maybeShowDevicePrompt() {
+    if (!ensureLicensed()) return;
     const savedDeviceId = String(storageGet(STORAGE.deviceId, '') || '').trim();
     if (savedDeviceId) {
       log('检测到本地设备码，开始自动加载设备');
@@ -3008,8 +3146,9 @@
       $('logContent').textContent = '';
     });
     bindLoginUi();
+    bindLicenseUi();
     bindRelayButtons();
-    maybeShowDevicePrompt();
+    initLicenseGate();
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') onAppBecameVisible();
     });

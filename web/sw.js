@@ -1,8 +1,9 @@
-const CACHE_NAME = 'fgc-web-v5';
+const CACHE_NAME = 'fgc-web-v6';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
+  './license.js',
   './app.js',
   './vendor/mqtt.min.js',
   './cars/car-white.webp',
