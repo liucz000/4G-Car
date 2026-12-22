@@ -2364,10 +2364,10 @@ class MainActivity : AppCompatActivity() {
     private fun updateSignalText() {
         val activeRuntime = runtime
         val value = activeRuntime?.rssiValue
-        tvSignal.text = if (value == null) "信号：-" else "信号：$value"
+        tvSignal.text = "4G"
         val level = resolveSignalLevel(activeRuntime?.rssiPercent)
         tvSignal.setCompoundDrawablesWithIntrinsicBounds(signalIconRes(level), 0, 0, 0)
-        tvSignal.compoundDrawablePadding = dp(5)
+        tvSignal.compoundDrawablePadding = dp(3)
         tvSignal.contentDescription = if (value == null) {
             "模块信号未知"
         } else {
