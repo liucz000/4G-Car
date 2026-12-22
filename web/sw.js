@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fgc-web-v3';
+const CACHE_NAME = 'fgc-web-v4';
 const ASSETS = [
   './',
   './index.html',
@@ -6,11 +6,7 @@ const ASSETS = [
   './app.js',
   './vendor/mqtt.min.js',
   './cars/car-white.webp',
-  './cars/car-black.webp',
-  './cars/car-silver.webp',
-  './cars/car-blue.webp',
-  './cars/car-red.webp',
-  './cars/car-green.webp',
+  './cars/car-lingdong.webp',
   './icon.png',
   './manifest.webmanifest'
 ];

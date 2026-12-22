@@ -61,18 +61,14 @@
   };
 
   const CAR_MODELS = [
-    { id: 'white', name: '极地白', file: './cars/car-white.webp', swatch: '#F2F4F8', glow: 'rgba(47, 107, 255, 0.20)', glow2: 'rgba(120, 160, 255, 0.12)' },
-    { id: 'black', name: '曜石黑', file: './cars/car-black.webp', swatch: '#23272F', glow: 'rgba(52, 62, 82, 0.24)', glow2: 'rgba(156, 170, 196, 0.14)' },
-    { id: 'silver', name: '钛空银', file: './cars/car-silver.webp', swatch: '#A6B1C0', glow: 'rgba(128, 148, 178, 0.22)', glow2: 'rgba(198, 212, 228, 0.16)' },
-    { id: 'blue', name: '冰川蓝', file: './cars/car-blue.webp', swatch: '#2F6BFF', glow: 'rgba(47, 107, 255, 0.28)', glow2: 'rgba(120, 185, 255, 0.16)' },
-    { id: 'red', name: '赤焰红', file: './cars/car-red.webp', swatch: '#C9382E', glow: 'rgba(220, 76, 60, 0.24)', glow2: 'rgba(255, 160, 140, 0.14)' },
-    { id: 'green', name: '松石绿', file: './cars/car-green.webp', swatch: '#2C7A5E', glow: 'rgba(44, 122, 94, 0.24)', glow2: 'rgba(140, 214, 188, 0.16)' }
+    { id: 'cs55', name: '长安CS55', file: './cars/car-white.webp', swatch: '#F2F4F8', glow: 'rgba(47, 107, 255, 0.20)', glow2: 'rgba(120, 160, 255, 0.12)' },
+    { id: 'lingdong', name: '现代领动', file: './cars/car-lingdong.webp', swatch: '#F2F4F8', glow: 'rgba(47, 107, 255, 0.20)', glow2: 'rgba(120, 160, 255, 0.12)' }
   ];
 
   const state = {
     token: null,
     user: null,
-    carModel: 'white',
+    carModel: 'cs55',
     devices: [],
     deviceId: '',
     device: null,
@@ -2909,7 +2905,7 @@
   function init() {
     $('batteryIcon').innerHTML = ICONS.battery;
     loadSession();
-    applyCarModel(storageGet(STORAGE.carModel, 'white') || 'white', { animate: false });
+    applyCarModel(storageGet(STORAGE.carModel, 'cs55') || 'cs55', { animate: false });
     hookCarLongPress();
     for (const slot of VISIBLE_SLOTS) {
       const el = slot === 0 ? $('tile0') : slot === 1 ? $('tile1') : slot === 2 ? $('tile2') : slot === 3 ? $('tile3') : slot === 6 ? $('tile6') : $('tile7');
