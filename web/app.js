@@ -39,6 +39,7 @@
     token: 'fgc_token',
     deviceId: 'fgc_device_id',
     phone: 'fgc_phone',
+    carModel: 'fgc_car_model',
     bindings: (id) => 'fgc_bindings_' + id,
     primaryLock: (id) => 'fgc_primary_lock_' + id,
     centerActive: (id) => 'fgc_center_active_' + id,
@@ -59,9 +60,19 @@
     battery: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="16" height="10" rx="2"/><path d="M21 11v4"/></svg>'
   };
 
+  const CAR_MODELS = [
+    { id: 'white', name: '极地白', file: './cars/car-white.webp', swatch: '#F2F4F8', glow: 'rgba(47, 107, 255, 0.20)', glow2: 'rgba(120, 160, 255, 0.12)' },
+    { id: 'black', name: '曜石黑', file: './cars/car-black.webp', swatch: '#23272F', glow: 'rgba(52, 62, 82, 0.24)', glow2: 'rgba(156, 170, 196, 0.14)' },
+    { id: 'silver', name: '钛空银', file: './cars/car-silver.webp', swatch: '#A6B1C0', glow: 'rgba(128, 148, 178, 0.22)', glow2: 'rgba(198, 212, 228, 0.16)' },
+    { id: 'blue', name: '冰川蓝', file: './cars/car-blue.webp', swatch: '#2F6BFF', glow: 'rgba(47, 107, 255, 0.28)', glow2: 'rgba(120, 185, 255, 0.16)' },
+    { id: 'red', name: '赤焰红', file: './cars/car-red.webp', swatch: '#C9382E', glow: 'rgba(220, 76, 60, 0.24)', glow2: 'rgba(255, 160, 140, 0.14)' },
+    { id: 'green', name: '松石绿', file: './cars/car-green.webp', swatch: '#2C7A5E', glow: 'rgba(44, 122, 94, 0.24)', glow2: 'rgba(140, 214, 188, 0.16)' }
+  ];
+
   const state = {
     token: null,
     user: null,
+    carModel: 'white',
     devices: [],
     deviceId: '',
     device: null,
@@ -1834,6 +1845,120 @@
     if (root) root.innerHTML = '';
   }
 
+  function findCarModel(id) {
+    for (const model of CAR_MODELS) {
+      if (model.id === id) return model;
+    }
+    return CAR_MODELS[0];
+  }
+
+  function applyCarModel(id, options) {
+    const model = findCarModel(id);
+    state.carModel = model.id;
+    storageSet(STORAGE.carModel, model.id);
+    const stage = $('heroStage');
+    const img = $('heroCar');
+    const nameEl = $('heroModelName');
+    if (!stage || !img) return;
+    stage.style.setProperty('--car-glow', model.glow);
+    stage.style.setProperty('--car-glow-2', model.glow2);
+    if (nameEl) nameEl.textContent = model.name;
+    const animate = !!(options && options.animate);
+    if (animate && img.getAttribute('src') !== model.file) {
+      stage.classList.add('switching');
+      clearTimeout(applyCarModel._timer);
+      applyCarModel._timer = setTimeout(() => {
+        img.src = model.file;
+        const reveal = () => {
+          requestAnimationFrame(() => requestAnimationFrame(() => stage.classList.remove('switching')));
+        };
+        if (img.complete) reveal();
+        else img.addEventListener('load', function onLoad() {
+          img.removeEventListener('load', onLoad);
+          reveal();
+        });
+        setTimeout(() => stage.classList.remove('switching'), 450);
+      }, 170);
+    } else {
+      img.src = model.file;
+    }
+  }
+
+  function showCarChooser() {
+    const root = $('modalRoot');
+    if (!root) return;
+    let html = '<div class="modal-card"><div class="modal-title">选择车模</div>' +
+      '<div class="dialog-subtitle">长按车模可随时切换</div><div class="car-grid">';
+    CAR_MODELS.forEach((model) => {
+      html += '<button class="car-option' + (model.id === state.carModel ? ' active' : '') + '" data-car="' + model.id + '" type="button">' +
+        '<img src="' + model.file + '" alt="' + esc(model.name) + '" loading="lazy">' +
+        '<span class="car-name"><span class="car-swatch" style="background:' + model.swatch + '"></span>' + esc(model.name) + '</span>' +
+        '</button>';
+    });
+    html += '</div><button id="modalCancel" class="btn-secondary" type="button">取消</button></div>';
+    root.innerHTML = html;
+    root.querySelectorAll('.car-option').forEach((el) => {
+      el.onclick = () => {
+        const id = el.dataset.car;
+        closeModal();
+        applyCarModel(id, { animate: true });
+        toast('已切换车模：' + findCarModel(id).name);
+      };
+    });
+    $('modalCancel').onclick = closeModal;
+  }
+
+  function hookCarLongPress() {
+    const stage = $('heroStage');
+    if (!stage) return;
+    let timer = null;
+    let active = false;
+    let moved = false;
+    let startX = 0;
+    let startY = 0;
+    const cancelTimer = () => {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    };
+    stage.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      active = true;
+      moved = false;
+      startX = e.clientX;
+      startY = e.clientY;
+      stage.classList.add('pressing');
+      cancelTimer();
+      timer = setTimeout(() => {
+        if (!active || moved) return;
+        stage.classList.remove('pressing');
+        showCarChooser();
+      }, 550);
+    });
+    stage.addEventListener('pointermove', (e) => {
+      if (!active) return;
+      if (Math.hypot(e.clientX - startX, e.clientY - startY) > 10) {
+        moved = true;
+        cancelTimer();
+        stage.classList.remove('pressing');
+      }
+    });
+    const finish = () => {
+      if (!active) return;
+      active = false;
+      cancelTimer();
+      stage.classList.remove('pressing');
+    };
+    stage.addEventListener('pointerup', finish);
+    stage.addEventListener('pointercancel', finish);
+    stage.addEventListener('pointerleave', (e) => {
+      if (e.pointerType === 'mouse') finish();
+    });
+    stage.addEventListener('contextmenu', (e) => e.preventDefault());
+    stage.addEventListener('dragstart', (e) => e.preventDefault());
+  }
+
   function showLoginOverlay() {
     const overlay = $('loginOverlay');
     if (!overlay) return;
@@ -2784,6 +2909,8 @@
   function init() {
     $('batteryIcon').innerHTML = ICONS.battery;
     loadSession();
+    applyCarModel(storageGet(STORAGE.carModel, 'white') || 'white', { animate: false });
+    hookCarLongPress();
     for (const slot of VISIBLE_SLOTS) {
       const el = slot === 0 ? $('tile0') : slot === 1 ? $('tile1') : slot === 2 ? $('tile2') : slot === 3 ? $('tile3') : slot === 6 ? $('tile6') : $('tile7');
       if (el) attachPressHandlers(el, slot);

@@ -170,36 +170,117 @@ button {
   -webkit-overflow-scrolling: touch;
 }
 
-.hero-card {
+.hero-stage {
   position: relative;
-  height: 194px;
-  border-radius: 28px;
-  background: #FFFFFF;
-  border: 1px solid var(--stroke);
-  overflow: hidden;
-  box-shadow: 0 8px 24px rgba(16, 24, 40, 0.09);
+  height: 220px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  isolation: isolate;
+  touch-action: manipulation;
+  --car-glow: rgba(47, 107, 255, 0.2);
+  --car-glow-2: rgba(120, 160, 255, 0.12);
+  animation: fadeUp 0.5s cubic-bezier(0.2, 0.75, 0.25, 1) both;
 }
 
-.hero-bg {
+.hero-aura {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
+  left: 50%;
+  top: 46%;
+  width: min(94vw, 440px);
+  height: 190px;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(ellipse at 50% 50%, var(--car-glow) 0%, var(--car-glow-2) 42%, rgba(255, 255, 255, 0) 70%);
+  filter: blur(6px);
+  z-index: -1;
+  pointer-events: none;
+  transition: background 0.45s ease;
+}
+
+.hero-shadow {
+  position: absolute;
+  left: 50%;
+  bottom: 30px;
+  width: min(62vw, 300px);
+  height: 38px;
+  transform: translateX(-50%);
+  background: radial-gradient(ellipse at 50% 50%, rgba(24, 39, 75, 0.26) 0%, rgba(24, 39, 75, 0.11) 44%, rgba(24, 39, 75, 0) 72%);
+  filter: blur(3px);
+  z-index: 0;
+  pointer-events: none;
+  transition: transform 0.3s ease, opacity 0.3s ease;
 }
 
 .hero-car {
-  position: absolute;
-  left: 50%;
-  bottom: 15px;
-  transform: translateX(-50%);
-  width: 62%;
-  max-width: 218px;
+  position: relative;
+  z-index: 1;
+  width: min(78vw, 344px);
+  max-width: 100%;
   height: auto;
+  margin-bottom: 32px;
+  display: block;
+  pointer-events: none;
+  filter: drop-shadow(0 12px 18px rgba(22, 35, 65, 0.14));
+  transition: transform 0.28s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.22s ease, filter 0.3s ease;
+  animation: heroEnter 0.55s cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+
+.hero-stage.pressing .hero-car {
+  transform: translateY(2px) scale(0.965);
+  filter: drop-shadow(0 6px 11px rgba(22, 35, 65, 0.16));
+}
+
+.hero-stage.pressing .hero-shadow { transform: translateX(-50%) scale(0.94); opacity: 0.8; }
+
+.hero-stage.switching .hero-car {
+  opacity: 0;
+  transform: translateY(6px) scale(0.97);
+  animation: none;
+}
+
+.hero-caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  z-index: 2;
   pointer-events: none;
 }
 
-.controls { margin-top: 16px; }
+.hero-model-name {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #344054;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(226, 232, 240, 0.85);
+  padding: 3px 10px;
+  border-radius: 999px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.hero-hint {
+  font-size: 11px;
+  color: #98A2B3;
+  letter-spacing: 0.04em;
+}
+
+@keyframes heroEnter {
+  from { opacity: 0; transform: translateY(12px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+.controls { margin-top: 18px; animation: fadeUp 0.55s 0.05s cubic-bezier(0.2, 0.75, 0.25, 1) both; }
 
 .tiles {
   position: relative;
@@ -457,6 +538,84 @@ button {
 .option-item:active { background: #EEF4FF; }
 .option-item .sub { color: var(--muted); font-size: 12px; font-weight: 400; flex: none; }
 .option-item.danger { color: #E94634; }
+
+.car-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.car-option {
+  position: relative;
+  border: 1px solid var(--stroke);
+  background: linear-gradient(180deg, #F9FBFE 0%, #EEF3FA 100%);
+  border-radius: 18px;
+  padding: 8px 10px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
+}
+
+.car-option img {
+  width: 100%;
+  height: 76px;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 8px rgba(22, 35, 65, 0.12));
+}
+
+.car-option .car-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #344054;
+}
+
+.car-option .car-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  flex: none;
+}
+
+.car-option.active {
+  border-color: #9FBEFF;
+  background: linear-gradient(180deg, #F5F9FF 0%, #E9F2FF 100%);
+  box-shadow: 0 6px 16px rgba(47, 107, 255, 0.13);
+}
+
+.car-option.active::after {
+  content: '✓';
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #2F6BFF;
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(47, 107, 255, 0.3);
+}
+
+.car-option:active { transform: scale(0.98); }
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-stage, .hero-car, .controls { animation: none !important; }
+  .hero-car, .hero-aura, .hero-shadow { transition: none !important; }
+}
 
 .toast {
   position: fixed;
