@@ -312,12 +312,13 @@
 .hero-shadow {
   position: relative;
   z-index: 1;
-  width: 660rpx;
-  height: 62rpx;
+  width: 650rpx;
+  height: 64rpx;
   margin-top: -38rpx;
   border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(20, 38, 72, 0.38) 0%, rgba(24, 44, 82, 0.24) 46%, rgba(26, 45, 82, 0) 76%);
-  filter: blur(8rpx);
+  background: radial-gradient(ellipse at center, rgba(16, 32, 64, 0.42) 0%, rgba(22, 42, 78, 0.26) 48%, rgba(26, 45, 82, 0) 78%);
+  filter: blur(9rpx);
+  transform: rotate(-7deg);
 }
 
 .car-caption {
@@ -357,18 +358,18 @@
 }
 
 .tiles-panel {
-  flex: 1;
-  min-width: 0;
+  flex: 0 0 340rpx;
+  width: 340rpx;
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 16rpx;
+  gap: 12rpx;
 }
 
 .tile {
   width: auto;
   aspect-ratio: 1 / 1;
-  min-height: 150rpx;
-  border-radius: 24rpx;
+  min-height: 0;
+  border-radius: 20rpx;
   background: linear-gradient(180deg, #FFFFFF 0%, #F8FBFF 100%);
   border: 1rpx solid rgba(46, 92, 180, 0.08);
   box-shadow: 0 8rpx 20rpx rgba(31, 64, 128, 0.05);
@@ -376,7 +377,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 8rpx;
+  padding: 6rpx;
 }
 
 .tile.active {
@@ -386,13 +387,13 @@
 }
 
 .tile-icon {
-  width: 46rpx;
-  height: 46rpx;
+  width: 38rpx;
+  height: 38rpx;
 }
 
 .tile-label {
-  margin-top: 8rpx;
-  font-size: 23rpx;
+  margin-top: 5rpx;
+  font-size: 20rpx;
   font-weight: 600;
   color: #263650;
   max-width: 100%;
@@ -403,14 +404,15 @@
 }
 
 .tile-sub {
-  font-size: 18rpx;
+  font-size: 15rpx;
   color: #A0ABBD;
-  margin-top: 2rpx;
+  margin-top: 1rpx;
 }
 
 .engine-panel {
-  width: 224rpx;
-  margin-left: 20rpx;
+  flex: 1;
+  min-width: 0;
+  margin-left: 16rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -429,26 +431,26 @@
 }
 
 .start-btn {
-  width: 216rpx;
-  height: 216rpx;
-  background: linear-gradient(150deg, #3F7BFF 0%, #2459E8 72%);
-  box-shadow: 0 16rpx 32rpx rgba(36, 89, 232, 0.32), inset 0 2rpx 0 rgba(255, 255, 255, 0.24);
+  width: 208rpx;
+  height: 208rpx;
+  background: linear-gradient(150deg, #FF6B5E 0%, #E5484D 72%);
+  box-shadow: 0 16rpx 32rpx rgba(229, 72, 77, 0.32), inset 0 2rpx 0 rgba(255, 255, 255, 0.24);
 }
 
 .stop-btn {
-  width: 168rpx;
-  height: 168rpx;
+  width: 164rpx;
+  height: 164rpx;
   margin-top: 22rpx;
-  background: linear-gradient(150deg, #FF9A62 0%, #F05A36 75%);
-  box-shadow: 0 14rpx 28rpx rgba(240, 90, 54, 0.26), inset 0 2rpx 0 rgba(255, 255, 255, 0.22);
+  background: linear-gradient(150deg, #4C86FF 0%, #2459E8 75%);
+  box-shadow: 0 14rpx 28rpx rgba(36, 89, 232, 0.26), inset 0 2rpx 0 rgba(255, 255, 255, 0.22);
 }
 
 .start-btn.active {
-  box-shadow: 0 16rpx 36rpx rgba(36, 89, 232, 0.42), 0 0 0 6rpx rgba(47, 107, 255, 0.14);
+  box-shadow: 0 16rpx 36rpx rgba(229, 72, 77, 0.42), 0 0 0 6rpx rgba(229, 72, 77, 0.14);
 }
 
 .stop-btn.active {
-  box-shadow: 0 14rpx 32rpx rgba(240, 90, 54, 0.42), 0 0 0 6rpx rgba(240, 90, 54, 0.14);
+  box-shadow: 0 14rpx 32rpx rgba(36, 89, 232, 0.42), 0 0 0 6rpx rgba(47, 107, 255, 0.14);
 }
 
 .engine-btn.running {

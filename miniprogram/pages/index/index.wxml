@@ -1,4 +1,4 @@
-<view class="page" style="padding-top: {{statusBarHeight + 24}}px;">
+<view class="page" style="padding-top: {{statusBarHeight + 40}}px;">
   <view class="bg-glow bg-glow-a"></view>
   <view class="bg-glow bg-glow-b"></view>
 

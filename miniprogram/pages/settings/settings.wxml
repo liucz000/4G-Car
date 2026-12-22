@@ -1,3 +1,27 @@
+<template name="actionList">
+  <view class="action-row" wx:for="{{rows}}" wx:key="index">
+    <text class="action-name">{{item.name}}</text>
+    <view class="inline" wx:if="{{item.allowDelay}}">
+      <text class="inline-label">延时</text>
+      <input class="mini-input" type="digit" value="{{item.delay}}" data-section="{{section}}" data-index="{{index}}" data-field="delay" bindinput="onActionInput" />
+      <text class="inline-unit">秒</text>
+    </view>
+    <view class="inline" wx:if="{{!item.guan}}">
+      <text class="inline-label">点动</text>
+      <input class="mini-input" type="digit" value="{{item.offtime}}" data-section="{{section}}" data-index="{{index}}" data-field="offtime" bindinput="onActionInput" />
+      <text class="inline-unit">秒</text>
+    </view>
+    <view class="inline" wx:if="{{item.allowGuan}}">
+      <checkbox-group data-section="{{section}}" data-index="{{index}}" bindchange="onActionGuanChange">
+        <label class="check-label">
+          <checkbox value="关" checked="{{item.guan}}" color="#2F6BFF" />关
+        </label>
+      </checkbox-group>
+    </view>
+    <view class="remove-btn" data-section="{{section}}" data-index="{{index}}" bindtap="onRemoveAction">✕</view>
+  </view>
+</template>
+
 <view class="settings-page" style="padding-top: {{statusBarHeight + 10}}px;">
   <view class="settings-header">
     <view class="back-btn" bindtap="onBack">‹</view>
@@ -17,36 +41,155 @@
 
   <block wx:else>
     <view class="section-card">
-      <text class="section-title">设备</text>
       <view class="field-row">
         <text class="field-label">设备名称</text>
-        <input class="field-input" value="{{deviceName}}" placeholder="设备名称" bindinput="onDeviceNameInput" />
+        <input class="field-input" value="{{deviceName}}" maxlength="12" placeholder="取名" bindinput="onDeviceNameInput" />
       </view>
-    </view>
-
-    <view class="section-card">
-      <text class="section-title">按钮名称</text>
-      <view class="field-row" wx:for="{{fields}}" wx:key="key">
-        <text class="field-label">{{item.label}}</text>
-        <input class="field-input" value="{{item.value}}" data-index="{{index}}" placeholder="{{item.fallback}}" bindinput="onNameInput" />
-      </view>
-    </view>
-
-    <view class="section-card">
-      <view class="switch-row">
-        <view class="switch-text">
-          <text class="field-label">锁车断电</text>
-          <text class="field-hint">仅在本机生效，锁车时是否同时断电</text>
+      <view class="field-row">
+        <text class="field-label">设备码</text>
+        <text class="field-readonly">{{deviceCode}}</text>
+        <view class="top-links">
+          <text class="link-btn" bindtap="onOpenGuide">操作说明</text>
+          <text class="link-btn" bindtap="onOpenChannelNames">通道命名</text>
         </view>
-        <switch checked="{{lockPowerCut}}" color="#2F6BFF" bindchange="onLockPowerCutChange" />
       </view>
     </view>
 
+    <!-- 启动 -->
     <view class="section-card">
-      <view class="link-row" bindtap="openLog">
-        <text class="field-label">运行日志</text>
-        <text class="link-arrow">查看 ›</text>
+      <view class="head-row">
+        <input class="head-input" value="{{qidongName}}" maxlength="4" placeholder="启动" bindinput="onQidongNameInput" />
+        <text class="add-btn" bindtap="onAddQidong">添加 ＋</text>
       </view>
+      <template is="actionList" data="{{...qidongTpl}}" />
+    </view>
+
+    <!-- 熄火 -->
+    <view class="section-card">
+      <view class="head-row">
+        <input class="head-input" value="{{xihuoName}}" maxlength="4" placeholder="熄火" bindinput="onXihuoNameInput" />
+        <text class="add-btn" bindtap="onAddStop">添加 ＋</text>
+      </view>
+      <template is="actionList" data="{{...stopTpl}}" />
+    </view>
+
+    <!-- 解锁 -->
+    <view class="section-card">
+      <view class="head-row">
+        <input class="head-input" value="{{open.name}}" maxlength="4" placeholder="解锁" bindinput="onOpenNameInput" />
+        <text class="mode-text">点动</text>
+        <input class="mini-input" type="digit" value="{{open.val0}}" bindinput="onOpenVal0Input" />
+        <text class="inline-unit">秒</text>
+      </view>
+      <view class="lock-extra-row">
+        <checkbox-group bindchange="onOpenWindowChange">
+          <label class="check-label">
+            <checkbox value="开窗" checked="{{open.window}}" color="#2F6BFF" />开窗
+          </label>
+        </checkbox-group>
+        <radio-group class="mode-radios" wx:if="{{open.window}}" bindchange="onOpenModChange">
+          <label class="radio-label">
+            <radio value="0" checked="{{open.mod == 0}}" color="#2F6BFF" />长按
+          </label>
+          <label class="radio-label">
+            <radio value="1" checked="{{open.mod == 1}}" color="#2F6BFF" />短按解锁再长按
+          </label>
+        </radio-group>
+        <view class="inline" wx:if="{{open.window}}">
+          <input class="mini-input" type="digit" value="{{open.val1}}" bindinput="onOpenVal1Input" />
+          <text class="inline-unit">秒</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 关锁 -->
+    <view class="section-card">
+      <view class="head-row">
+        <input class="head-input" value="{{close.name}}" maxlength="4" placeholder="关锁" bindinput="onCloseNameInput" />
+        <text class="mode-text">点动</text>
+        <input class="mini-input" type="digit" value="{{close.val0}}" bindinput="onCloseVal0Input" />
+        <text class="inline-unit">秒</text>
+      </view>
+      <view class="lock-extra-row">
+        <checkbox-group bindchange="onCloseWindowChange">
+          <label class="check-label">
+            <checkbox value="关窗" checked="{{close.window}}" color="#2F6BFF" />关窗
+          </label>
+        </checkbox-group>
+        <radio-group class="mode-radios" wx:if="{{close.window}}" bindchange="onCloseModChange">
+          <label class="radio-label">
+            <radio value="0" checked="{{close.mod == 0}}" color="#2F6BFF" />长按
+          </label>
+          <label class="radio-label">
+            <radio value="1" checked="{{close.mod == 1}}" color="#2F6BFF" />短按关锁再长按
+          </label>
+        </radio-group>
+        <view class="inline" wx:if="{{close.window}}">
+          <input class="mini-input" type="digit" value="{{close.val1}}" bindinput="onCloseVal1Input" />
+          <text class="inline-unit">秒</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 关锁断电 -->
+    <view class="section-card switch-card">
+      <text class="field-label">关锁断电</text>
+      <switch checked="{{lockPowerCut}}" color="#2F6BFF" bindchange="onLockPowerCutChange" />
+      <text class="switch-desc">取消以后不会自动断电，需要手动在主页左上角关闭钥匙供电</text>
+    </view>
+
+    <!-- 后备箱 -->
+    <view class="section-card special-row">
+      <input class="name-input" value="{{back.name}}" maxlength="4" placeholder="后背箱" bindinput="onBackNameInput" />
+      <view class="channel-box {{back.type > 0 ? '' : 'empty'}}" bindtap="onPickBack">{{back.channelName || '通道'}}</view>
+      <text class="mode-text">点动</text>
+      <input class="mini-input" type="digit" value="{{back.offtime}}" placeholder="0" bindinput="onBackOfftimeInput" />
+      <text class="inline-unit">秒</text>
+      <text class="icon-link" bindtap="onPickBack">＋</text>
+      <text class="remove-link" bindtap="onClearBack">✕</text>
+    </view>
+
+    <!-- 多功能 -->
+    <view class="section-card special-row">
+      <input class="name-input" value="{{duo.name}}" maxlength="4" placeholder="多功能" bindinput="onDuoNameInput" />
+      <view class="channel-box {{duo.type > 0 ? '' : 'empty'}}" bindtap="onPickDuo">{{duo.channelName || '通道'}}</view>
+      <text class="mode-text">点动</text>
+      <input class="mini-input" type="digit" value="{{duo.offtime}}" placeholder="0" bindinput="onDuoOfftimeInput" />
+      <text class="inline-unit">秒</text>
+      <text class="icon-link" bindtap="onPickDuo">＋</text>
+      <text class="remove-link" bindtap="onClearDuo">✕</text>
+    </view>
+
+    <!-- 空调 -->
+    <view class="section-card">
+      <view class="head-row">
+        <input class="head-input" value="{{kongName}}" maxlength="4" placeholder="空调" bindinput="onKongNameInput" />
+        <text class="add-btn" bindtap="onAddKong">添加 ＋</text>
+      </view>
+      <template is="actionList" data="{{...kongTpl}}" />
+    </view>
+
+    <!-- 电平电压 -->
+    <view class="section-card">
+      <view class="head-row">
+        <text class="field-label">电平电压</text>
+        <input class="mini-input wide" type="digit" value="{{bat}}" bindinput="onBatInput" />
+        <text class="inline-unit">伏</text>
+      </view>
+    </view>
+
+    <!-- 远程操作 -->
+    <view class="section-card">
+      <text class="section-caption">远程操作</text>
+      <view class="remote-row">
+        <button class="outline-btn" bindtap="onRemoteReset">远程复位</button>
+        <button class="outline-btn" bindtap="onRemoteReboot">远程重启</button>
+      </view>
+    </view>
+
+    <view class="notes">
+      <text>备注：以上不设置表示不启用相应功能。</text>
+      <text>1开2关3钥匙供电固定,其它通道自由定义</text>
     </view>
 
     <view class="bottom-space"></view>
@@ -56,13 +199,53 @@
     <button class="primary-btn {{saving ? 'disabled' : ''}}" bindtap="onSave">{{saving ? '保存中…' : '保存设置'}}</button>
   </view>
 
-  <view class="mask" wx:if="{{showLog}}" bindtap="closeLog">
-    <view class="modal-card log-card" catchtap="noop">
-      <text class="modal-title">运行日志</text>
-      <scroll-view class="log-box" scroll-y>
-        <text class="log-text" user-select>{{logText}}</text>
+  <!-- 通道选择 -->
+  <view class="mask" wx:if="{{channelPickerVisible}}" bindtap="closeChannelPicker">
+    <view class="modal-card" catchtap="noop">
+      <text class="modal-title">{{channelPickerTitle}}</text>
+      <scroll-view class="option-list" scroll-y>
+        <view
+          wx:for="{{channels}}"
+          wx:key="type"
+          class="option-item"
+          data-index="{{index}}"
+          bindtap="onPickChannel"
+        >{{item.name}}</view>
       </scroll-view>
-      <button class="secondary-btn" bindtap="closeLog">关闭</button>
+      <button class="secondary-btn" bindtap="closeChannelPicker">取消</button>
+    </view>
+  </view>
+
+  <!-- 通道命名 -->
+  <view class="mask" wx:if="{{channelNamesVisible}}" bindtap="closeChannelNames">
+    <view class="modal-card" catchtap="noop">
+      <text class="modal-title">通道命名</text>
+      <text class="modal-desc">修改各通道名称，保存后会一并提交到设备配置</text>
+      <scroll-view class="channel-name-list" scroll-y>
+        <view class="channel-name-row" wx:for="{{channelNameInputs}}" wx:key="index">
+          <text class="channel-index">{{index + 1}}路</text>
+          <input
+            class="field-input"
+            value="{{item}}"
+            maxlength="12"
+            data-index="{{index}}"
+            bindinput="onChannelNameInput"
+          />
+        </view>
+      </scroll-view>
+      <button class="primary-btn {{savingNames ? 'disabled' : ''}}" bindtap="onSaveChannelNames">{{savingNames ? '保存中…' : '保存设置'}}</button>
+      <button class="secondary-btn" bindtap="closeChannelNames">取消</button>
+    </view>
+  </view>
+
+  <!-- 操作说明 -->
+  <view class="mask" wx:if="{{guideVisible}}" bindtap="closeGuide">
+    <view class="modal-card guide-card" catchtap="noop">
+      <text class="modal-title">{{guideTitle}}</text>
+      <scroll-view class="guide-box" scroll-y>
+        <text class="guide-text" user-select>{{guideText}}</text>
+      </scroll-view>
+      <button class="secondary-btn" bindtap="closeGuide">确定</button>
     </view>
   </view>
 </view>

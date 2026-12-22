@@ -179,8 +179,16 @@ async function saveConf(payload) {
   return apiRequest('device/saveConf', { body: payload });
 }
 
+async function saveDevConf(payload) {
+  return apiRequest('device/saveDevConf', { body: payload });
+}
+
+async function showArticle(articleId) {
+  return apiRequest('article/showContent', { body: { articleId } });
+}
+
 module.exports = {
   loadSession, getSession, clearSession, apiRequest, login,
-  fetchDeviceList, queryDeviceConfig, loadScnConf, sendSceneRequest, saveConf,
+  fetchDeviceList, queryDeviceConfig, loadScnConf, sendSceneRequest, saveConf, saveDevConf, showArticle,
   storageGet, storageSet
 };

@@ -82,6 +82,7 @@ Page({
     this.logs = [];
     this.editingSlot = null;
     this.timerSnapshot = null;
+    this.pendingConfigSync = false;
     this.lastLongPressAt = 0;
     this.lastCarLongPressAt = 0;
     this.setData({
@@ -107,7 +108,8 @@ Page({
       }
       if (api.storageGet('fgc_settings_dirty', '') === '1') {
         api.storageSet('fgc_settings_dirty', null);
-        this.reloadScnConfig();
+        this.pendingConfigSync = true;
+        this.loadDevice(this.deviceId);
       } else {
         this.refreshView();
       }
@@ -450,6 +452,21 @@ Page({
         else controller.initAfterSubscribe();
       } catch (err) {
         this.log('MQTT 同步状态失败：' + ((err && err.message) || err));
+      }
+      if (this.pendingConfigSync) {
+        this.pendingConfigSync = false;
+        try {
+          controller.applyDeviceConfig(runtime.powerFailureMemory, runtime.rememberMomentaryState);
+          setTimeout(() => {
+            if (this.runtime !== runtime || this.controller !== controller) return;
+            try {
+              controller.applyChannelOffTime(runtime.channels);
+              this.log('已下发按钮设置');
+            } catch (ignored) {
+            }
+          }, 300);
+        } catch (ignored) {
+        }
       }
     };
     mqttSession.onLost = () => {
