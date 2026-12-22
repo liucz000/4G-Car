@@ -30,7 +30,8 @@ const STORAGE = {
   token: 'fgc_token',
   deviceId: 'fgc_device_id',
   phone: 'fgc_phone',
-  carModel: 'fgc_car_model',
+  customCars: 'fgc_custom_cars',
+  activeCar: 'fgc_active_car',
   bindings: (id) => 'fgc_bindings_' + id,
   primaryLock: (id) => 'fgc_primary_lock_' + id,
   centerActive: (id) => 'fgc_center_active_' + id,
@@ -38,11 +39,17 @@ const STORAGE = {
   vehiclePower: (id) => 'fgc_vehicle_power_' + id
 };
 
-const CAR_MODELS = [
-  { id: 'cs55', name: '长安CS55', file: '/assets/cars/car-white.png' },
-  { id: 'lingdong', name: '现代领动', file: '/assets/cars/car-lingdong.png' },
-  { id: 'teana', name: '日产天籁', file: '/assets/cars/car-teana.png' }
-];
+const PLACEHOLDER_CAR = {
+  id: '__placeholder__',
+  name: '通用车模',
+  file: '/assets/cars/car-placeholder.svg',
+  width: 1000,
+  height: 542,
+  placeholder: true,
+  shadow: { front: { x: 454, y: 525 }, rear: { x: 894, y: 449 } }
+};
+
+const CAR_PROMPT = '生成一辆通用现代紧凑型SUV的透明背景车模，前左45°视角，车头朝画面左侧，整车完整居中，前后车轮完整可见，车身宽度约占画面90%，横版构图（约1000×542）。珍珠白车漆，深色车窗，黑色轮胎，银色多辐轮毂，干净精致的半写实3D汽车渲染质感，柔和棚拍高光，边缘清晰。完全通用设计：不要任何品牌车标、格栅徽标、车牌、文字、水印；不要地面、道路、背景和投影，背景必须是纯透明PNG。';
 
 const ICONS = {
   unlock: '/assets/icons/unlock.png',
@@ -66,5 +73,5 @@ module.exports = {
   WASH_BINDING_SLOT,
   PRIMARY_LOCK_SELECTION_NONE, PRIMARY_LOCK_SELECTION_UNLOCK, PRIMARY_LOCK_SELECTION_LOCK,
   KEY_POWER_CHANNEL_TYPE, HOME_BUTTON_LONG_PRESS_MS,
-  FUNCTION_NAME_KEYS, DEFAULT_CHANNEL_TITLES, STORAGE, CAR_MODELS, ICONS
+  FUNCTION_NAME_KEYS, DEFAULT_CHANNEL_TITLES, STORAGE, PLACEHOLDER_CAR, CAR_PROMPT, ICONS
 };
