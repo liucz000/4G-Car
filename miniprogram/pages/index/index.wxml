@@ -53,8 +53,6 @@
   <view class="hero" bindtap="onCarTap" bindlongpress="onCarLongPress">
     <view class="hero-stage">
       <view class="hero-glow"></view>
-      <view class="hero-shadow" wx:if="{{carShadowStyle}}" style="{{carShadowStyle}}"></view>
-      <view class="hero-wheel-shadow" wx:for="{{wheelShadows}}" wx:key="key" style="{{item.style}}"></view>
       <image class="hero-car" src="{{carSrc}}" mode="aspectFit"></image>
     </view>
     <view class="car-caption">
@@ -155,7 +153,7 @@
   <view class="mask" wx:if="{{showCarPicker}}" bindtap="closeCarPicker">
     <view class="modal-card car-picker-card" catchtap="noop">
       <text class="modal-title">我的车模</text>
-      <text class="modal-desc">上传透明底 PNG 车模，自动识别轮距并生成贴合阴影</text>
+      <text class="modal-desc">上传透明底 PNG 车模，自动裁切居中并适配展示</text>
       <view class="car-prompt-row" bindtap="onCopyCarPrompt">
         <view class="car-prompt-main">
           <text class="car-prompt-label">AI 车模生成提示词</text>
