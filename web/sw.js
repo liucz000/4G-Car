@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fgc-web-v1';
+const CACHE_NAME = 'fgc-web-v2';
 const ASSETS = [
   './',
   './index.html',
