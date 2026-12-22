@@ -5,7 +5,7 @@ const CLIENT_ID = 'client_2';
 const CLIENT_SECRET = '123456';
 const MQTT_URL = 'wss://www.leedaw.com:9830/mqtt';
 const MQTT_USERNAME = 'iotuser';
-const MQTT_PASSWORD = 'esp6123!@#';
+const MQTT_PASSWORD = 'esp266123!@#';
 
 const WINDOW_UP = 1001;
 const WINDOW_DOWN = 1002;
