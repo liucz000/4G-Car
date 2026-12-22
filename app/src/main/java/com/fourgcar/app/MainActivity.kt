@@ -80,6 +80,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var viewOnlineDot: View
     private lateinit var btnMenuOverflow: View
     private lateinit var tvVoltage: TextView
+    private lateinit var tvSignal: TextView
     private lateinit var ivHeroCar: ImageView
     private lateinit var btnStartStop: View
     private lateinit var tvStartStopLabel: TextView
@@ -136,6 +137,7 @@ class MainActivity : AppCompatActivity() {
         viewOnlineDot = findViewById(R.id.viewOnlineDot)
         btnMenuOverflow = findViewById(R.id.btnMenuOverflow)
         tvVoltage = findViewById<TextView>(R.id.tvVoltage)
+        tvSignal = findViewById<TextView>(R.id.tvSignal)
         ivHeroCar = findViewById<ImageView>(R.id.ivHeroCar)
         btnStartStop = findViewById<View>(R.id.btnStartStop)
         tvStartStopLabel = findViewById<TextView>(R.id.tvStartStopLabel)
@@ -1248,6 +1250,7 @@ class MainActivity : AppCompatActivity() {
         bindHomeButton(relayButtons[5], 5, channels.ignition)
         bindCustomButton(relayButtons[6], 6)
         bindCustomButton(btnWash, WASH_BINDING_SLOT, defaultWash = true)
+        updateSignalText()
         updateVehicleStatusViews(resolvePowerChannel())
         val fixedChannels = runtime?.channels
         pushWidgetSnapshot(fixedChannels?.getOrNull(0), fixedChannels?.getOrNull(1))
@@ -2356,6 +2359,42 @@ class MainActivity : AppCompatActivity() {
     private fun updateVoltageText() {
         val voltage = runtime?.voltageText?.takeIf { it.trim().isNotEmpty() } ?: "-"
         tvVoltage.text = "电压：$voltage"
+    }
+
+    private fun updateSignalText() {
+        val activeRuntime = runtime
+        val value = activeRuntime?.rssiValue
+        tvSignal.text = if (value == null) "信号：-" else "信号：$value"
+        val level = resolveSignalLevel(activeRuntime?.rssiPercent)
+        tvSignal.setCompoundDrawablesWithIntrinsicBounds(signalIconRes(level), 0, 0, 0)
+        tvSignal.compoundDrawablePadding = dp(5)
+        tvSignal.contentDescription = if (value == null) {
+            "模块信号未知"
+        } else {
+            "模块信号 $value，最大 31，$level 格"
+        }
+    }
+
+    private fun resolveSignalLevel(percent: Int?): Int {
+        if (percent == null) {
+            return 0
+        }
+        return when {
+            percent <= 40 -> 1
+            percent <= 55 -> 2
+            percent <= 80 -> 3
+            else -> 4
+        }
+    }
+
+    private fun signalIconRes(level: Int): Int {
+        return when (level) {
+            1 -> R.drawable.ic_signal_1
+            2 -> R.drawable.ic_signal_2
+            3 -> R.drawable.ic_signal_3
+            4 -> R.drawable.ic_signal_4
+            else -> R.drawable.ic_signal_0
+        }
     }
 
     private fun logChannelConfigs() {

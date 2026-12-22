@@ -19,6 +19,8 @@ class RelayRuntime(
     var engineRunning: Boolean? = null
     var washActive: Boolean? = null
     var onlineState: Int? = null
+    var rssiValue: Int? = null
+    var rssiPercent: Int? = null
 
     fun isMomentaryNewFirmware(): Boolean {
         if (deviceVersion == null) {

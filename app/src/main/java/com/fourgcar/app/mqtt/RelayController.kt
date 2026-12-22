@@ -30,6 +30,7 @@ class RelayController(
         requestSwitchSnapshot()
         Thread.sleep(COMB_CONFIG_DELAY_MS)
         publishHomeConfig()
+        requestModuleSignal()
     }
 
     @Throws(Exception::class)
@@ -142,6 +143,10 @@ class RelayController(
             return false
         }
 
+        if (isModuleSignalFeedback(push)) {
+            return applyModuleSignal(push.data?.rssi)
+        }
+
         if (isVoltageFeedback(push)) {
             val data = push.data ?: return false
             runtime.rawVoltageValue = data.val0
@@ -232,6 +237,7 @@ class RelayController(
     fun isStatusFeedback(raw: String): Boolean {
         val push = parsePush(raw) ?: return false
         return isVoltageFeedback(push) ||
+            isModuleSignalFeedback(push) ||
             isKeyPowerSwitchFeedback(push) ||
             isChannelSwitchFeedback(push) ||
             isInterlockFeedback(push) ||
@@ -298,6 +304,51 @@ class RelayController(
 
     private fun isVoltageFeedback(push: DevicePush?): Boolean {
         return push?.data?.op == 62 && push?.data?.val0 != null
+    }
+
+    private fun isModuleSignalFeedback(push: DevicePush?): Boolean {
+        val op = push?.data?.op ?: return false
+        return (op == OP_MODULE_SIGNAL || op == OP_MODULE_SIGNAL_LEGACY) && push?.data?.rssi != null
+    }
+
+    /**
+     * 与丽达一致：rssi 为 0~31，按百分比换算 1~4 格信号。
+     */
+    private fun applyModuleSignal(rawValue: String?): Boolean {
+        val value = parseLeadingInt(rawValue) ?: return false
+        if (value < 0) {
+            return false
+        }
+        val percent = ((value * 100) / MODULE_SIGNAL_MAX).coerceAtMost(100)
+        var changed = false
+        if (runtime.rssiValue != value) {
+            runtime.rssiValue = value
+            changed = true
+        }
+        if (runtime.rssiPercent != percent) {
+            runtime.rssiPercent = percent
+            changed = true
+        }
+        return changed
+    }
+
+    private fun parseLeadingInt(rawValue: String?): Int? {
+        val text = rawValue?.trim() ?: return null
+        if (text.isEmpty()) {
+            return null
+        }
+        var index = 0
+        if (text[index] == '-' || text[index] == '+') {
+            index++
+        }
+        val start = index
+        while (index < text.length && text[index].isDigit()) {
+            index++
+        }
+        if (index == start) {
+            return null
+        }
+        return text.substring(0, index).toIntOrNull()
     }
 
     private fun isKeyPowerSwitchFeedback(push: DevicePush?): Boolean {
@@ -507,6 +558,16 @@ class RelayController(
         publishManagement(jsonWithData(10, 2))
     }
 
+    /**
+     * 参考丽达设备信息页：op=31 查询模块信息，模块回传 op=311，其中 rssi 为 0~31。
+     */
+    @Throws(Exception::class)
+    private fun requestModuleSignal() {
+        val data = JsonObject()
+        data.addProperty("op", OP_QUERY_MODULE_SIGNAL)
+        publishManagement(data)
+    }
+
     @Throws(Exception::class)
     private fun toggleSelfLock(channel: RelayChannel) {
         val data = baseControl(channel)
@@ -597,6 +658,10 @@ class RelayController(
 
     companion object {
         private const val KEY_POWER_CHANNEL_TYPE = 2
+        private const val OP_QUERY_MODULE_SIGNAL = 31
+        private const val OP_MODULE_SIGNAL = 311
+        private const val OP_MODULE_SIGNAL_LEGACY = 61
+        private const val MODULE_SIGNAL_MAX = 31
         private const val COMB_CONFIG_DELAY_MS = 200L
         // 按换算后的实际电压判断（13.15V 等已充电状态可正确识别，不再受 fix/fat 影响）
         private const val ENGINE_RUNNING_VOLTAGE_THRESHOLD = 13.0
