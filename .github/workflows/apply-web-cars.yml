@@ -1,0 +1,31 @@
+name: apply-web-cars
+on:
+  push:
+    branches: [web-cars-only]
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Apply web updates
+        run: |
+          set -e
+          base64 -d <<'B64' | gunzip | git apply --whitespace=nowarn
+          H4sIAAAAAAACA8VWT2/jRBS/51OMBJITxXbtif/EqSqahmQ3UrpF64rLalU58Tg1dexiTxpW3R6Q0EpwQIIVB7RbkBYOcEGVECBtBftlCNl+C97YcW0nziIOiIM9nvd+M/N7f/zm2a7jIEEYuxRZWzMy3LJOT8UPIjTMTSqub5OPkKpblqEaomjZqmPoGpIlSVOUiiAIhbWVer1eXL+7iwRN5uUmqrNBQbu7FYTQxXYFsXEU+BFFnfb9o/2Dd7sDE+2gBxUBFOgcuXYLcbNjlxKOR741ITD965uP58+vFl//DiLH9ZhI3BpZYcReQgwW4fRTUEczi46OAfBWD/eUXhNEYy+YgSAcD62qovNgBbywqvJIErFUWyJwCpGxBBhNusXIuMahC75AcOhZo5McwWfPF9/+fHP9RSnBGLxOEDewjnsrBFXMIw2eJo7pKev0VA3o6YyjocX0lHV6keudkTDjd/Pls8WPL2+e/lrKL0GvE2xre3JHWiEo4yYcrbCX3ow54nWOBmiwDCZgHGNkrcyF01yI50+u5r9dvn56ucGD05II45621+v9U4SbGyLcVLMIl9ALiZ2xe/3L94tPrhYvX5SyA+g6uY7RaOLuCjnMTtYhbCy9SsMbM4qzT1akTeEdh4T4uey7/AOyb3H9qpRdDC5xXkdvq6v8FAXOxRA3Q9mUfowVlhmumQttpZ6jN4pUNZd7X72a//Rpx4xl/9/fmyfouf7YDvxxRnLx+dWf19/dvHgy/+yHUprpkv+cKauPDwt1MqIWJVAiz5kIIRqcEL+F/Knn8YlkGpEwFcRpAoT3A5t4WSVNzM/Jkxgl621y5o5I1EIPHhYkfearIig9hhV4bEgGr6M6jCqMSYl3pv6IuoGPXN+l1VpK+u0qN7QoJeGjPhjF1UTX90l493B/AIb1Owf3THGp304WeIFlmySKYKtqbTsxCy4X71FnaUM1okFojckdQqvm4cH99p2umNrHp3bX0OPH2W1yjizfnYAzW8ixvIigC9i5/m93jj2XbLxM9NJ9YyuOg+AEth1A4rwXgjXVVOEEIaouw+sFFAUOer9v9vcG3SNzcHBo3jouTQLigaNi6M7ODpLQO8ylFNJUAi6tTCNnGrmowZkGFzWNTNMoarRMo8Wa5UTnwBB7tZOIZlkjEX8v+wgoFw2CVVE0FKPhDIfrfUSCztqIZM6STOYVVGcvSC8h7Rs6d7tH99r7XXAJ54xHAiwRzhocBPONCAUQS3e2TbN7mPQd4GL40ZM0h4+YsnhMJx6XpLnGyzK0MXGGb1qdtD23e5wR3w7CrcmHlIoT18+rSuseS+9NDcOqrnBZry+cbtozu6RWNfkLgv0Obyh7qY/ADeIpq59LwQR+AIdElMHSb67C6tjfx5Ih4W8KAAA=
+          B64
+          git rm -q web/cars/car-black.webp web/cars/car-silver.webp web/cars/car-blue.webp web/cars/car-red.webp web/cars/car-green.webp
+          pip install pillow -q
+          curl -sL "https://aka.doubaocdn.com/s/gTYk2fMnPW" -o /tmp/lingdong.png
+          python3 -c "from PIL import Image; im=Image.open('/tmp/lingdong.png').convert('RGBA').resize((940,509),Image.LANCZOS); im.save('web/cars/car-lingdong.webp',format='WEBP',quality=88,method=6)"
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A web
+          git commit -m "网页版仅保留长安CS55与2019款现代领动车模"
+          git push origin HEAD:main
