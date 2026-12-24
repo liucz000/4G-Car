@@ -2,7 +2,7 @@
 """Generate an Android one-device-one-code authorization code.
 
 Usage:
-    python3 tools/android_license_gen.py <设备码(IMEI 或 Android ID)>
+    python3 tools/android_license_gen.py <设备码(Android ID)>
 """
 
 import hashlib
@@ -33,7 +33,7 @@ def generate_authorization_code(device_id: str) -> str:
 
 def main() -> int:
     if len(sys.argv) != 2:
-        print("用法: python3 tools/android_license_gen.py <设备码(IMEI或Android ID)>")
+        print("用法: python3 tools/android_license_gen.py <设备码(Android ID)>")
         return 2
     device_id = sys.argv[1].strip()
     try:

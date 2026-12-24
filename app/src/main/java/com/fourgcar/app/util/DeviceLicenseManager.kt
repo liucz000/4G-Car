@@ -1,13 +1,8 @@
 package com.fourgcar.app.util
 
-import android.Manifest
 import android.content.Context
 import android.content.SharedPreferences
-import android.content.pm.PackageManager
-import android.os.Build
 import android.provider.Settings
-import android.telephony.TelephonyManager
-import androidx.core.content.ContextCompat
 import java.security.MessageDigest
 import java.util.Locale
 import java.util.UUID
@@ -33,13 +28,6 @@ object DeviceLicenseManager {
 
     fun resolveIdentity(context: Context): DeviceIdentity {
         val appContext = context.applicationContext
-        tryReadImei(appContext)?.let { imei ->
-            val normalizedImei = normalizeDeviceId(imei)
-            if (normalizedImei.isNotEmpty()) {
-                return DeviceIdentity(normalizedImei, "IMEI")
-            }
-        }
-
         val rawAndroidId = try {
             Settings.Secure.getString(appContext.contentResolver, Settings.Secure.ANDROID_ID)
         } catch (e: Exception) {
@@ -144,32 +132,6 @@ object DeviceLicenseManager {
             builder.append(HEX_CHARS[value and 0x0F])
         }
         return builder.toString()
-    }
-
-    @Suppress("DEPRECATION")
-    private fun tryReadImei(context: Context): String? {
-        val granted = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.READ_PHONE_STATE
-        ) == PackageManager.PERMISSION_GRANTED
-        if (!granted) {
-            return null
-        }
-        val telephonyManager =
-            context.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
-                ?: return null
-        return try {
-            val imei = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                telephonyManager.imei
-            } else {
-                telephonyManager.deviceId
-            }
-            imei?.trim()?.takeIf { it.isNotEmpty() }
-        } catch (e: SecurityException) {
-            null
-        } catch (e: Exception) {
-            null
-        }
     }
 
     private fun preferences(context: Context): SharedPreferences {

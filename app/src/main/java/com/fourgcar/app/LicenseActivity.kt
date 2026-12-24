@@ -1,13 +1,10 @@
 package com.fourgcar.app
 
-import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.Color
-import android.os.Build
 import android.os.Bundle
 import android.text.InputFilter
 import android.view.View
@@ -17,8 +14,6 @@ import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -70,7 +65,6 @@ class LicenseActivity : AppCompatActivity() {
         }
 
         refreshDeviceIdentity()
-        requestPhonePermissionIfNeeded()
     }
 
     private fun setupWindow() {
@@ -98,40 +92,7 @@ class LicenseActivity : AppCompatActivity() {
         currentDeviceCode = identity.value
         tvDeviceCode.text = identity.value
         tvDeviceType.text = "设备标识类型：" + identity.type
-        tvHint.text = when (identity.type) {
-            "IMEI" -> "请将设备码提供给管理员生成专属授权码，一机一码"
-            "Android ID" -> "Android 10 及以上系统限制普通应用读取 IMEI，已自动使用系统设备标识；请将设备码提供给管理员生成专属授权码"
-            else -> "请将设备码提供给管理员生成专属授权码"
-        }
-    }
-
-    private fun requestPhonePermissionIfNeeded() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            return
-        }
-        if (ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.READ_PHONE_STATE
-            ) == PackageManager.PERMISSION_GRANTED
-        ) {
-            return
-        }
-        ActivityCompat.requestPermissions(
-            this,
-            arrayOf(Manifest.permission.READ_PHONE_STATE),
-            REQUEST_PHONE_STATE
-        )
-    }
-
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<out String>,
-        grantResults: IntArray
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQUEST_PHONE_STATE) {
-            refreshDeviceIdentity()
-        }
+        tvHint.text = "请将设备码提供给管理员生成专属授权码，一机一码"
     }
 
     private fun copyDeviceCode() {
@@ -162,9 +123,5 @@ class LicenseActivity : AppCompatActivity() {
     private fun openMain() {
         startActivity(Intent(this, MainActivity::class.java))
         finish()
-    }
-
-    companion object {
-        private const val REQUEST_PHONE_STATE = 2001
     }
 }
