@@ -1,12 +1,19 @@
 package com.fourgcar.app
 
+import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
+import android.net.Uri
 import android.view.ContextThemeWrapper
 import android.os.Bundle
 import android.os.Handler
@@ -23,9 +30,11 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
+import android.widget.GridLayout
 import android.widget.ImageView
 import android.widget.ListView
 import android.widget.TextView
@@ -42,6 +51,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.fourgcar.app.api.ApiClient
 import com.fourgcar.app.api.RelayApiService
 import com.fourgcar.app.model.ApiEnvelope
+import com.fourgcar.app.model.CarModel
 import com.fourgcar.app.model.ConfScnQuery
 import com.fourgcar.app.model.DeviceInfo
 import com.fourgcar.app.model.DeviceListByAppQuery
@@ -55,6 +65,8 @@ import com.fourgcar.app.model.SaveDeviceConfigRequest
 import com.fourgcar.app.model.SceneHandleRequest
 import com.fourgcar.app.mqtt.MqttManager
 import com.fourgcar.app.mqtt.RelayController
+import com.fourgcar.app.util.CarImageProcessor
+import com.fourgcar.app.util.CarModelStore
 import com.fourgcar.app.util.RelayRuntimeFactory
 import com.fourgcar.app.util.SceneCommandBuilder
 import com.fourgcar.app.util.TokenStore
@@ -72,6 +84,7 @@ import java.util.HashSet
 import java.util.Locale
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import kotlin.math.max
 
 class MainActivity : AppCompatActivity() {
 
@@ -81,6 +94,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnMenuOverflow: View
     private lateinit var tvVoltage: TextView
     private lateinit var tvSignal: TextView
+    private lateinit var heroContainer: View
     private lateinit var ivHeroCar: ImageView
     private lateinit var btnStartStop: View
     private lateinit var tvStartStopLabel: TextView
@@ -92,6 +106,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnWash: Button
 
     private val ioExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+    private val carExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     private val pendingChannelActions = HashMap<Int, PendingChannelAction>()
     private val serverConfirmedChannelTypes = HashSet<Int>()
@@ -100,6 +115,7 @@ class MainActivity : AppCompatActivity() {
     private var refreshServerApplied = false
 
     private lateinit var tokenStore: TokenStore
+    private lateinit var carStore: CarModelStore
     private lateinit var api: RelayApiService
 
     private var runtime: RelayRuntime? = null
@@ -121,6 +137,13 @@ class MainActivity : AppCompatActivity() {
     private var pendingWidgetAction: String? = null
     private var pendingConfigSync = false
     private val homeButtonBindings = HashMap<Int, Int>()
+    private val customCars = ArrayList<CarModel>()
+    private var activeCarId = ""
+    private var carPickerDialog: AlertDialog? = null
+    private var carPickerGrid: GridLayout? = null
+    private var uploadingCar = false
+    private var lastCarLongPressAt = 0L
+    private var heroCarBitmap: Bitmap? = null
     @Volatile
     private var scnRoot: JsonObject? = null
     @Volatile
@@ -138,6 +161,7 @@ class MainActivity : AppCompatActivity() {
         btnMenuOverflow = findViewById(R.id.btnMenuOverflow)
         tvVoltage = findViewById<TextView>(R.id.tvVoltage)
         tvSignal = findViewById<TextView>(R.id.tvSignal)
+        heroContainer = findViewById(R.id.heroContainer)
         ivHeroCar = findViewById<ImageView>(R.id.ivHeroCar)
         btnStartStop = findViewById<View>(R.id.btnStartStop)
         tvStartStopLabel = findViewById<TextView>(R.id.tvStartStopLabel)
@@ -248,6 +272,11 @@ class MainActivity : AppCompatActivity() {
         clearPendingChannelActions()
         cancelRefreshFeedback()
         disconnectMqttQuietly()
+        carPickerDialog?.dismiss()
+        carPickerDialog = null
+        carPickerGrid = null
+        carExecutor.shutdownNow()
+        recycleHeroBitmap()
         super.onDestroy()
         ioExecutor.shutdownNow()
     }
@@ -836,8 +865,327 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupHeroImage() {
-        ivHeroCar.setImageResource(R.drawable.hero_car)
         ivHeroCar.scaleType = ImageView.ScaleType.FIT_CENTER
+        carStore = CarModelStore(applicationContext)
+        loadCarGarage()
+        heroContainer.isClickable = true
+        heroContainer.isFocusable = true
+        heroContainer.contentDescription = "车模，点击或长按管理"
+        heroContainer.setOnClickListener { onHeroCarClick() }
+        heroContainer.setOnLongClickListener {
+            lastCarLongPressAt = SystemClock.elapsedRealtime()
+            showCarPickerDialog()
+            true
+        }
+    }
+
+    private fun loadCarGarage() {
+        customCars.clear()
+        customCars.addAll(carStore.loadCars())
+        val savedActiveId = carStore.loadActiveCarId()
+        activeCarId = if (customCars.any { it.id == savedActiveId }) savedActiveId else ""
+        if (activeCarId != savedActiveId) {
+            carStore.saveActiveCarId(activeCarId)
+        }
+        refreshHeroCar()
+    }
+
+    private fun refreshHeroCar() {
+        val active = customCars.firstOrNull { it.id == activeCarId }
+        if (active != null) {
+            val bitmap = try {
+                BitmapFactory.decodeFile(active.filePath)
+            } catch (e: Throwable) {
+                null
+            }
+            if (bitmap != null) {
+                showCustomHeroCar(bitmap)
+                return
+            }
+            customCars.removeAll { it.id == active.id }
+            carStore.deleteFile(active.filePath)
+            carStore.saveCars(customCars)
+            activeCarId = ""
+            carStore.saveActiveCarId("")
+        }
+        showCustomHeroCar(null)
+    }
+
+    private fun showCustomHeroCar(bitmap: Bitmap?) {
+        val previous = heroCarBitmap
+        heroCarBitmap = bitmap
+        if (bitmap != null) {
+            ivHeroCar.setImageBitmap(bitmap)
+        } else {
+            ivHeroCar.setImageResource(R.drawable.hero_car)
+        }
+        if (previous != null && previous !== bitmap && !previous.isRecycled) {
+            previous.recycle()
+        }
+    }
+
+    private fun recycleHeroBitmap() {
+        val bitmap = heroCarBitmap
+        heroCarBitmap = null
+        ivHeroCar.setImageDrawable(null)
+        if (bitmap != null && !bitmap.isRecycled) {
+            bitmap.recycle()
+        }
+    }
+
+    private fun onHeroCarClick() {
+        if (SystemClock.elapsedRealtime() - lastCarLongPressAt < HOME_BUTTON_LONG_PRESS_MS) {
+            return
+        }
+        val hasActiveCustomCar = customCars.any { it.id == activeCarId }
+        if (customCars.isEmpty() || !hasActiveCustomCar) {
+            showCarPickerDialog()
+        } else {
+            showToastOnUiThread("长按车模可管理或切换")
+        }
+    }
+
+    private fun showCarPickerDialog() {
+        if (isFinishing || isDestroyed) {
+            return
+        }
+        carPickerDialog?.dismiss()
+        val dialogView = LayoutInflater.from(this)
+            .inflate(R.layout.dialog_car_picker, null, false)
+        val promptRow = dialogView.findViewById<View>(R.id.llCarPrompt)
+        val grid = dialogView.findViewById<GridLayout>(R.id.gridCars)
+        val doneButton = dialogView.findViewById<Button>(R.id.btnCarDone)
+
+        val dialog = AlertDialog.Builder(this)
+            .setView(dialogView)
+            .create()
+        dialog.setCanceledOnTouchOutside(true)
+        promptRow.setOnClickListener { copyCarPrompt() }
+        doneButton.setOnClickListener { dialog.dismiss() }
+        dialog.setOnDismissListener {
+            if (carPickerDialog === dialog) {
+                carPickerDialog = null
+                carPickerGrid = null
+            }
+        }
+        carPickerDialog = dialog
+        carPickerGrid = grid
+        renderCarGrid(grid, dialog)
+        dialog.show()
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+    }
+
+    private fun renderCarGrid(grid: GridLayout, dialog: AlertDialog) {
+        grid.removeAllViews()
+        val inflater = LayoutInflater.from(this)
+        val gap = dp(4)
+
+        val uploadView = inflater.inflate(R.layout.item_car_option, grid, false)
+        val uploadImage = uploadView.findViewById<ImageView>(R.id.ivCarOption)
+        val uploadAdd = uploadView.findViewById<TextView>(R.id.tvCarAddIcon)
+        val uploadName = uploadView.findViewById<TextView>(R.id.tvCarName)
+        val uploadSub = uploadView.findViewById<TextView>(R.id.tvCarSub)
+        uploadImage.visibility = View.GONE
+        uploadAdd.visibility = View.VISIBLE
+        uploadName.text = if (uploadingCar) "处理中…" else "上传车模"
+        uploadSub.visibility = View.VISIBLE
+        uploadSub.text = "透明 PNG"
+        uploadView.alpha = if (uploadingCar) 0.55f else 1f
+        uploadView.setOnClickListener { onUploadCarClick() }
+        addCarGridItem(grid, uploadView, gap)
+
+        val builtinView = inflater.inflate(R.layout.item_car_option, grid, false)
+        val builtinImage = builtinView.findViewById<ImageView>(R.id.ivCarOption)
+        val builtinName = builtinView.findViewById<TextView>(R.id.tvCarName)
+        val builtinCheck = builtinView.findViewById<TextView>(R.id.tvCarCheck)
+        val builtinActive = activeCarId.isEmpty()
+        builtinImage.setImageResource(R.drawable.hero_car)
+        builtinName.text = "通用车模"
+        builtinCheck.visibility = if (builtinActive) View.VISIBLE else View.GONE
+        builtinView.setBackgroundResource(
+            if (builtinActive) R.drawable.bg_car_option_active else R.drawable.bg_car_option
+        )
+        builtinView.setOnClickListener {
+            selectCar("")
+            dialog.dismiss()
+        }
+        addCarGridItem(grid, builtinView, gap)
+
+        for (car in customCars) {
+            val optionView = inflater.inflate(R.layout.item_car_option, grid, false)
+            val optionImage = optionView.findViewById<ImageView>(R.id.ivCarOption)
+            val optionName = optionView.findViewById<TextView>(R.id.tvCarName)
+            val optionCheck = optionView.findViewById<TextView>(R.id.tvCarCheck)
+            val optionDelete = optionView.findViewById<TextView>(R.id.tvCarDelete)
+            val isActive = car.id == activeCarId
+            optionImage.setImageBitmap(decodeCarThumbnail(car.filePath))
+            optionName.text = car.name.ifBlank { "我的车模" }
+            optionCheck.visibility = if (isActive) View.VISIBLE else View.GONE
+            optionDelete.visibility = View.VISIBLE
+            optionView.setBackgroundResource(
+                if (isActive) R.drawable.bg_car_option_active else R.drawable.bg_car_option
+            )
+            optionView.setOnClickListener {
+                selectCar(car.id)
+                dialog.dismiss()
+            }
+            optionDelete.setOnClickListener {
+                confirmDeleteCar(car, dialog, grid)
+            }
+            addCarGridItem(grid, optionView, gap)
+        }
+    }
+
+    private fun addCarGridItem(grid: GridLayout, view: View, gap: Int) {
+        val params = GridLayout.LayoutParams().apply {
+            width = 0
+            height = ViewGroup.LayoutParams.WRAP_CONTENT
+            columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+            setMargins(gap, gap, gap, gap)
+        }
+        grid.addView(view, params)
+    }
+
+    private fun selectCar(carId: String) {
+        activeCarId = if (carId.isNotEmpty() && customCars.any { it.id == carId }) carId else ""
+        carStore.saveActiveCarId(activeCarId)
+        refreshHeroCar()
+    }
+
+    private fun decodeCarThumbnail(filePath: String): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(filePath, bounds)
+        var sampleSize = 1
+        val maxEdge = max(bounds.outWidth, bounds.outHeight)
+        while (maxEdge > 0 && maxEdge / sampleSize > 360) {
+            sampleSize *= 2
+        }
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        return try {
+            BitmapFactory.decodeFile(filePath, options)
+        } catch (e: Throwable) {
+            null
+        }
+    }
+
+    private fun onUploadCarClick() {
+        if (uploadingCar) {
+            return
+        }
+        if (customCars.size >= CarModelStore.MAX_CARS) {
+            showToastOnUiThread("最多保存 6 个车模")
+            return
+        }
+        val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/*"
+        }
+        try {
+            startActivityForResult(Intent.createChooser(intent, "选择车模图片"), REQUEST_CAR_IMAGE)
+        } catch (e: Exception) {
+            showToastOnUiThread("无法打开图片选择器")
+        }
+    }
+
+    private fun handleCarImagePicked(uri: Uri) {
+        if (uploadingCar) {
+            return
+        }
+        uploadingCar = true
+        updateCarPickerGrid()
+        carExecutor.execute {
+            try {
+                val processed = CarImageProcessor.process(
+                    applicationContext,
+                    uri,
+                    carStore.getCarsDir()
+                )
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) {
+                        carStore.deleteFile(processed.filePath)
+                        uploadingCar = false
+                        return@runOnUiThread
+                    }
+                    val car = CarModel(
+                        id = "car_" + System.currentTimeMillis(),
+                        name = carStore.nextName(customCars),
+                        filePath = processed.filePath,
+                        createdAt = System.currentTimeMillis()
+                    )
+                    customCars.add(0, car)
+                    if (customCars.size > CarModelStore.MAX_CARS) {
+                        val removed = customCars
+                            .subList(CarModelStore.MAX_CARS, customCars.size)
+                            .toList()
+                        customCars.subList(CarModelStore.MAX_CARS, customCars.size).clear()
+                        removed.forEach { carStore.deleteFile(it.filePath) }
+                    }
+                    carStore.saveCars(customCars)
+                    activeCarId = car.id
+                    carStore.saveActiveCarId(activeCarId)
+                    refreshHeroCar()
+                    uploadingCar = false
+                    carPickerDialog?.dismiss()
+                    showToastOnUiThread("车模已更新")
+                }
+            } catch (e: Exception) {
+                val message = e.message?.trim()?.takeIf { it.isNotEmpty() } ?: "车模处理失败"
+                runOnUiThread {
+                    uploadingCar = false
+                    updateCarPickerGrid()
+                    showToastOnUiThread(message)
+                }
+            }
+        }
+    }
+
+    private fun updateCarPickerGrid() {
+        val grid = carPickerGrid ?: return
+        val dialog = carPickerDialog ?: return
+        if (!dialog.isShowing) {
+            return
+        }
+        renderCarGrid(grid, dialog)
+    }
+
+    private fun confirmDeleteCar(car: CarModel, dialog: AlertDialog, grid: GridLayout) {
+        val alert = AlertDialog.Builder(this)
+            .setTitle("删除车模")
+            .setMessage("确定删除“" + car.name.ifBlank { "我的车模" } + "”吗？")
+            .setNegativeButton("取消", null)
+            .setPositiveButton("删除") { _, _ ->
+                customCars.removeAll { it.id == car.id }
+                if (activeCarId == car.id) {
+                    activeCarId = ""
+                    carStore.saveActiveCarId("")
+                }
+                carStore.deleteFile(car.filePath)
+                carStore.saveCars(customCars)
+                refreshHeroCar()
+                if (dialog.isShowing) {
+                    renderCarGrid(grid, dialog)
+                }
+                showToastOnUiThread("已删除车模")
+            }
+            .create()
+        alert.setOnShowListener {
+            alert.getButton(AlertDialog.BUTTON_POSITIVE)
+                ?.setTextColor(ContextCompat.getColor(this, R.color.action_red))
+        }
+        alert.show()
+    }
+
+    private fun copyCarPrompt() {
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        if (clipboard == null) {
+            showToastOnUiThread("复制失败")
+            return
+        }
+        clipboard.setPrimaryClip(ClipData.newPlainText("车模提示词", CAR_PROMPT))
+        showToastOnUiThread("车模提示词已复制")
     }
 
     private fun setupCenterActionButton() {
@@ -2653,6 +3001,17 @@ class MainActivity : AppCompatActivity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_CAR_IMAGE) {
+            if (resultCode == Activity.RESULT_OK) {
+                val imageUri = data?.data
+                if (imageUri != null) {
+                    handleCarImagePicked(imageUri)
+                } else {
+                    showToastOnUiThread("未选择图片")
+                }
+            }
+            return
+        }
         if (requestCode == REQUEST_CHANNEL_SETTINGS && resultCode == RESULT_OK) {
             pendingConfigSync = true
             runTask("重新加载设备配置") { loadDevice() }
@@ -2910,7 +3269,9 @@ class MainActivity : AppCompatActivity() {
         private const val AIRCON_DISPLAY_STATE_UNKNOWN = -1
         private const val STATE_PENDING_WIDGET_ACTION = "pending_widget_action"
         private const val REQUEST_CHANNEL_SETTINGS = 1001
+        private const val REQUEST_CAR_IMAGE = 1002
         private const val HOME_BUTTON_LONG_PRESS_MS = 650L
+        private const val CAR_PROMPT = "生成一辆xxxx车型的透明背景车模，前左 45° 视角，车头朝画面左侧，整车完整居中，前后车轮完整可见，车身宽度约占画面 90%，横版构图（约 1000×542）。珍珠白车漆，深色车窗，黑色轮胎，银色多辐轮毂，干净精致的半写实 3D 汽车渲染质感，柔和棚拍高光，边缘清晰。背景必须是纯透明 PNG。"
         private const val WINDOW_UP = 1001
         private const val WINDOW_DOWN = 1002
         private const val SPECIAL_CHANNEL_TYPE_BASE = 2000
