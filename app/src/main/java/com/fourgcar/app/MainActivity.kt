@@ -67,6 +67,7 @@ import com.fourgcar.app.mqtt.MqttManager
 import com.fourgcar.app.mqtt.RelayController
 import com.fourgcar.app.util.CarImageProcessor
 import com.fourgcar.app.util.CarModelStore
+import com.fourgcar.app.util.DeviceLicenseManager
 import com.fourgcar.app.util.RelayRuntimeFactory
 import com.fourgcar.app.util.SceneCommandBuilder
 import com.fourgcar.app.util.TokenStore
@@ -144,6 +145,7 @@ class MainActivity : AppCompatActivity() {
     private var uploadingCar = false
     private var lastCarLongPressAt = 0L
     private var heroCarBitmap: Bitmap? = null
+    private var redirectedToLicense = false
     @Volatile
     private var scnRoot: JsonObject? = null
     @Volatile
@@ -153,6 +155,12 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!DeviceLicenseManager.isActivated(this)) {
+            redirectedToLicense = true
+            startActivity(Intent(this, LicenseActivity::class.java))
+            finish()
+            return
+        }
         setContentView(R.layout.activity_main)
 
         tvDeviceName = findViewById(R.id.tvDeviceName)
@@ -201,6 +209,9 @@ class MainActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (redirectedToLicense) {
+            return
+        }
         setIntent(intent)
         mergeWidgetActionFromIntent(intent)
         runPendingWidgetActionIfReady()
@@ -208,6 +219,9 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (redirectedToLicense) {
+            return
+        }
         syncFromSharedState()
         mainHandler.removeCallbacks(widgetStateSyncRunnable)
         for (delay in WIDGET_STATE_SYNC_DELAYS_MS) {
@@ -272,11 +286,13 @@ class MainActivity : AppCompatActivity() {
         clearPendingChannelActions()
         cancelRefreshFeedback()
         disconnectMqttQuietly()
-        carPickerDialog?.dismiss()
-        carPickerDialog = null
-        carPickerGrid = null
+        if (!redirectedToLicense) {
+            carPickerDialog?.dismiss()
+            carPickerDialog = null
+            carPickerGrid = null
+            recycleHeroBitmap()
+        }
         carExecutor.shutdownNow()
-        recycleHeroBitmap()
         super.onDestroy()
         ioExecutor.shutdownNow()
     }
