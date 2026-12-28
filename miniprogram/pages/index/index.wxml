@@ -56,7 +56,6 @@
       <image class="hero-car" src="{{carSrc}}" mode="aspectFit"></image>
     </view>
     <view class="car-caption">
-      <text class="car-name">{{carName}}</text>
       <text class="car-tip">{{carTip}}</text>
     </view>
   </view>
