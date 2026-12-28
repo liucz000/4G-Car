@@ -11,4 +11,5 @@ captures/
 *.aab
 *.key
 miniprogram/node_modules/
+cloudrun/node_modules/
 miniprogram/project.private.config.json

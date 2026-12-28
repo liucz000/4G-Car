@@ -104,7 +104,8 @@
   </view>
 
   <view class="footer-tip">
-    <text>按钮长按可自定义功能 · 点击车模上传或管理</text>
+    <text wx:if="{{trialActive}}">12小时试用中 · 到期后需输入授权码激活 · 按钮长按可自定义功能</text>
+    <text wx:else>按钮长按可自定义功能 · 点击车模上传或管理</text>
   </view>
 
   <!-- 授权弹窗 -->
@@ -112,7 +113,7 @@
     <view class="modal-card">
       <view class="modal-badge">ACCESS</view>
       <text class="modal-title">请输入授权码</text>
-      <text class="modal-desc">首次使用需要输入授权码激活本机</text>
+      <text class="modal-desc">{{licenseDesc}}</text>
       <input
         class="modal-input"
         value="{{licenseInput}}"
@@ -122,7 +123,8 @@
         bindinput="onLicenseInput"
       />
       <text class="error-text" wx:if="{{licenseError}}">{{licenseError}}</text>
-      <button class="primary-btn" bindtap="onLicenseSubmit">激活</button>
+      <button class="primary-btn {{licenseSubmitting ? 'disabled' : ''}}" bindtap="onLicenseSubmit">{{licenseSubmitting ? '激活中…' : '激活'}}</button>
+      <button class="secondary-btn" wx:if="{{licenseRetryVisible}}" bindtap="onLicenseRetry">重新检查</button>
     </view>
   </view>
 

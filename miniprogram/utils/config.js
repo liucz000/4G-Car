@@ -1,4 +1,6 @@
 const API_BASE = 'https://www.leedaw.com:9130/srv/';
+const CLOUD_ENV = 'prod-d7g7phwjfcd59cc0f';
+const CLOUD_SERVICE = 'license-server';
 const SHOP_ID = '3';
 const DEFAULT_SID = '3';
 const CLIENT_ID = 'client_2';
@@ -64,7 +66,7 @@ const ICONS = {
 };
 
 module.exports = {
-  API_BASE, SHOP_ID, DEFAULT_SID, CLIENT_ID, CLIENT_SECRET,
+  API_BASE, CLOUD_ENV, CLOUD_SERVICE, SHOP_ID, DEFAULT_SID, CLIENT_ID, CLIENT_SECRET,
   MQTT_URL, MQTT_USERNAME, MQTT_PASSWORD,
   WINDOW_UP, WINDOW_DOWN,
   FUNCTION_UNLOCK, FUNCTION_LOCK, FUNCTION_TRUNK, FUNCTION_MULTI,
