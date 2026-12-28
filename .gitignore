@@ -12,4 +12,6 @@ captures/
 *.key
 miniprogram/node_modules/
 cloudrun/node_modules/
+cloudrun.zip
+.uploads/
 miniprogram/project.private.config.json
