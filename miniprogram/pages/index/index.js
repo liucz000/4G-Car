@@ -71,10 +71,14 @@ function nextCarName(cars) {
 Page({
   data: {
     statusBarHeight: 20,
-    licensed: true,
+    licensed: false,
+    trialActive: false,
     showLicense: false,
     licenseInput: '',
     licenseError: '',
+    licenseDesc: '首次使用需要输入授权码激活本机',
+    licenseSubmitting: false,
+    licenseRetryVisible: false,
     showLogin: false,
     phone: '',
     password: '',
@@ -135,16 +139,20 @@ Page({
     this.uploadingCar = false;
     this.setData({ statusBarHeight: info.statusBarHeight || 20 });
     this.loadCarGarage();
-    if (!lic.init()) {
-      this.setData({ licensed: false, showLicense: true });
-      return;
-    }
-    this.setData({ licensed: true, showLicense: false });
-    this.bootstrap();
+    this.checkLicense();
   },
 
   onShow() {
-    if (!this.data.licensed) return;
+    if (!this.data.licensed) {
+      if (!this._licenseChecking && !this._licenseExpired) {
+        this.checkLicense();
+      }
+      return;
+    }
+    if (this.data.trialActive && this.trialDeadline && Date.now() >= this.trialDeadline) {
+      this.expireTrial();
+      return;
+    }
     if (this.runtime && this.mqtt) {
       try {
         this.mqtt.start();
@@ -161,6 +169,7 @@ Page({
   },
 
   onUnload() {
+    this.clearTrialTimer();
     this.teardown();
   },
 
@@ -197,6 +206,97 @@ Page({
   },
 
   // ---------- 授权 ----------
+  checkLicense() {
+    if (this._licenseChecking) return;
+    if (lic.init()) {
+      this.setData({ licensed: true, showLicense: false, licenseRetryVisible: false });
+      this.bootstrap();
+      return;
+    }
+    this._licenseChecking = true;
+    this._licenseExpired = false;
+    lic.getStatus().then((status) => {
+      this._licenseChecking = false;
+      if (status && status.licensed) {
+        this.enterApp(false, 0);
+        return;
+      }
+      if (status && status.trialActive) {
+        this.enterApp(true, Number(status.remainingSeconds) || 0);
+        return;
+      }
+      this._licenseExpired = true;
+      this.showLicenseModal('12小时试用已结束，请输入授权码激活本机');
+    }).catch((err) => {
+      this._licenseChecking = false;
+      this.showLicenseModal(
+        '正在验证授权状态，请检查网络后重试',
+        (err && err.message) || '网络异常，请稍后重试'
+      );
+      this.setData({ licenseRetryVisible: true });
+    });
+  },
+
+  enterApp(trial, remainingSeconds) {
+    this._licenseExpired = false;
+    this.setData({
+      licensed: true,
+      showLicense: false,
+      licenseRetryVisible: false,
+      licenseError: '',
+      licenseInput: '',
+      trialActive: !!trial
+    });
+    if (trial) this.scheduleTrialExpiry(remainingSeconds);
+    else {
+      this.trialDeadline = 0;
+      this.clearTrialTimer();
+    }
+    this.bootstrap();
+  },
+
+  showLicenseModal(desc, error) {
+    this.clearTrialTimer();
+    this.trialDeadline = 0;
+    this.setData({
+      licensed: false,
+      trialActive: false,
+      showLicense: true,
+      licenseDesc: desc || '首次使用需要输入授权码激活本机',
+      licenseError: error || '',
+      licenseRetryVisible: false
+    });
+  },
+
+  scheduleTrialExpiry(remainingSeconds) {
+    this.clearTrialTimer();
+    const ms = Math.max(0, Number(remainingSeconds) || 0) * 1000;
+    this.trialDeadline = Date.now() + ms;
+    this.trialTimer = setTimeout(() => {
+      this.trialTimer = null;
+      this.expireTrial();
+    }, ms + 300);
+  },
+
+  clearTrialTimer() {
+    if (this.trialTimer) {
+      clearTimeout(this.trialTimer);
+      this.trialTimer = null;
+    }
+  },
+
+  expireTrial() {
+    this._licenseExpired = true;
+    this.clearTrialTimer();
+    this.teardown();
+    this.showLicenseModal('12小时试用已结束，请输入授权码激活本机');
+  },
+
+  onLicenseRetry() {
+    this.setData({ licenseError: '', licenseRetryVisible: false });
+    this.checkLicense();
+  },
+
   onLicenseInput(e) {
     const value = formatLicenseInput(e.detail.value);
     this.setData({ licenseInput: value, licenseError: '' });
@@ -204,13 +304,19 @@ Page({
   },
 
   onLicenseSubmit() {
-    const result = lic.activate(this.data.licenseInput);
-    if (!result.ok) {
-      this.setData({ licenseError: result.error || '授权失败' });
-      return;
-    }
-    this.setData({ licensed: true, showLicense: false, licenseInput: '', licenseError: '' });
-    this.bootstrap();
+    if (this.data.licenseSubmitting) return;
+    this.setData({ licenseSubmitting: true, licenseError: '' });
+    lic.activate(this.data.licenseInput).then((result) => {
+      if (!result || !result.ok) {
+        this.setData({
+          licenseSubmitting: false,
+          licenseError: (result && result.error) || '授权失败'
+        });
+        return;
+      }
+      this.setData({ licenseSubmitting: false });
+      this.enterApp(false, 0);
+    });
   },
 
   // ---------- 登录与设备 ----------

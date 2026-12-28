@@ -1,4 +1,5 @@
 const { sha256Hex } = require('./sha256');
+const conf = require('./config');
 
 const STATIC_CODE_HASHES = [
   '3d716b5ea7655d4399aa67005006cec477044c3feda08b7c13d5d2dc743247d8',
@@ -111,22 +112,77 @@ function init() {
   return typeof stored === 'string' && isKnownHash(stored);
 }
 
-function activate(input) {
-  const raw = normalizeCode(input);
-  if (!raw) return { ok: false, error: '授权码格式不正确' };
-  const hash = sha256Hex('license|' + raw);
-  if (!isKnownHash(hash)) return { ok: false, error: '授权码无效' };
-  const used = loadUsed();
-  if (used.indexOf(hash) >= 0) return { ok: false, error: '该授权码已被使用' };
-  if (!setStored(LICENSE_KEY, hash)) {
-    return { ok: false, error: '无法保存授权状态，请检查小程序存储权限' };
-  }
-  used.push(hash);
-  if (!setStored(USED_KEY, used)) {
-    removeStored(LICENSE_KEY);
-    return { ok: false, error: '无法保存授权状态，请检查小程序存储权限' };
-  }
-  return { ok: true };
+function callCloud(path, data) {
+  return new Promise((resolve, reject) => {
+    if (!wx.cloud || typeof wx.cloud.callContainer !== 'function') {
+      reject(new Error('当前微信版本过低，请升级微信后重试'));
+      return;
+    }
+    wx.cloud.callContainer({
+      config: { env: conf.CLOUD_ENV },
+      path,
+      method: 'POST',
+      header: {
+        'X-WX-SERVICE': conf.CLOUD_SERVICE,
+        'content-type': 'application/json'
+      },
+      data: data || {},
+      timeout: 10000,
+      success(res) {
+        let body = res.data;
+        if (typeof body === 'string') {
+          try {
+            body = JSON.parse(body);
+          } catch (ignored) {
+            body = null;
+          }
+        }
+        if (res.statusCode >= 200 && res.statusCode < 300 && body && body.code === 0) {
+          resolve(body.data || {});
+          return;
+        }
+        reject(new Error((body && body.message) || ('请求失败（HTTP ' + res.statusCode + '）')));
+      },
+      fail() {
+        reject(new Error('网络异常，请检查网络后重试'));
+      }
+    });
+  });
 }
 
-module.exports = { init, activate, normalizeCode };
+function getStatus() {
+  if (init()) {
+    return Promise.resolve({
+      licensed: true,
+      trialActive: false,
+      expired: false,
+      remainingSeconds: 0
+    });
+  }
+  return callCloud('/license/status', {});
+}
+
+function activate(input) {
+  const raw = normalizeCode(input);
+  if (!raw) return Promise.resolve({ ok: false, error: '授权码格式不正确' });
+  const hash = sha256Hex('license|' + raw);
+  return callCloud('/license/activate', { code: raw }).then(() => {
+    if (!setStored(LICENSE_KEY, hash)) {
+      return { ok: false, error: '无法保存授权状态，请检查小程序存储权限' };
+    }
+    const used = loadUsed();
+    if (used.indexOf(hash) < 0) {
+      used.push(hash);
+      if (!setStored(USED_KEY, used)) {
+        removeStored(LICENSE_KEY);
+        return { ok: false, error: '无法保存授权状态，请检查小程序存储权限' };
+      }
+    }
+    return { ok: true };
+  }).catch((err) => ({
+    ok: false,
+    error: (err && err.message) || '激活失败，请稍后重试'
+  }));
+}
+
+module.exports = { init, getStatus, activate, normalizeCode };
