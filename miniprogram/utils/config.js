@@ -1,6 +1,6 @@
 const API_BASE = 'https://www.leedaw.com:9130/srv/';
 const CLOUD_ENV = 'prod-d7g7phwjfcd59cc0f';
-const CLOUD_SERVICE = 'express-o2n4-001';
+const CLOUD_SERVICE = 'express-o2n4';
 const SHOP_ID = '3';
 const DEFAULT_SID = '3';
 const CLIENT_ID = 'client_2';
