@@ -62,6 +62,12 @@
         <input class="head-input" value="{{qidongName}}" maxlength="4" placeholder="启动" bindinput="onQidongNameInput" />
         <text class="add-btn" bindtap="onAddQidong">添加 ＋</text>
       </view>
+      <view class="scene-bind-row" data-target="qidong" bindtap="onPickScene">
+        <text class="scene-bind-label">绑定场景</text>
+        <text class="scene-bind-value {{qidongSceneId ? '' : 'empty'}}">{{qidongSceneId ? qidongSceneName : '不绑定（使用下方通道动作）'}}</text>
+        <text class="scene-bind-arrow">›</text>
+      </view>
+      <text class="scene-bind-hint" wx:if="{{qidongSceneId}}">已绑定场景，点击启动按钮将执行该场景；下方通道动作不生效</text>
       <template is="actionList" data="{{...qidongTpl}}" />
     </view>
 
@@ -71,6 +77,12 @@
         <input class="head-input" value="{{xihuoName}}" maxlength="4" placeholder="熄火" bindinput="onXihuoNameInput" />
         <text class="add-btn" bindtap="onAddStop">添加 ＋</text>
       </view>
+      <view class="scene-bind-row" data-target="xihuo" bindtap="onPickScene">
+        <text class="scene-bind-label">绑定场景</text>
+        <text class="scene-bind-value {{xihuoSceneId ? '' : 'empty'}}">{{xihuoSceneId ? xihuoSceneName : '不绑定（使用下方通道动作）'}}</text>
+        <text class="scene-bind-arrow">›</text>
+      </view>
+      <text class="scene-bind-hint" wx:if="{{xihuoSceneId}}">已绑定场景，点击熄火按钮将执行该场景；下方通道动作不生效</text>
       <template is="actionList" data="{{...stopTpl}}" />
     </view>
 
@@ -214,6 +226,35 @@
         >{{item.name}}</view>
       </scroll-view>
       <button class="secondary-btn" bindtap="closeChannelPicker">取消</button>
+    </view>
+  </view>
+
+  <!-- 场景绑定选择 -->
+  <view class="mask" wx:if="{{scenePickerVisible}}" bindtap="closeScenePicker">
+    <view class="modal-card" catchtap="noop">
+      <text class="modal-title">选择绑定场景</text>
+      <text class="modal-desc">选择“场景”页面中的手动场景，绑定后按钮将执行该场景</text>
+      <view wx:if="{{scenePickerLoading}}" class="scene-picker-state">
+        <view class="loading-spinner"></view>
+        <text class="state-text">正在加载场景…</text>
+      </view>
+      <view wx:elif="{{scenePickerError}}" class="scene-picker-state">
+        <text class="state-text error">{{scenePickerError}}</text>
+      </view>
+      <scroll-view wx:else class="scene-picker-list" scroll-y>
+        <view class="scene-option {{scenePickerSelectedId === '' ? 'active' : ''}}" data-index="-1" bindtap="onPickSceneOption">
+          <text class="scene-option-name">不绑定（使用通道动作）</text>
+        </view>
+        <view class="scene-option {{scenePickerSelectedId === item.id ? 'active' : ''}}" wx:for="{{sceneList}}" wx:key="id" data-index="{{index}}" bindtap="onPickSceneOption">
+          <view class="scene-option-main">
+            <text class="scene-option-name">{{item.name}}</text>
+            <text class="scene-option-sub">{{item.summary}}</text>
+          </view>
+          <text class="scene-option-check" wx:if="{{scenePickerSelectedId === item.id}}">✓</text>
+        </view>
+        <view class="scene-picker-empty" wx:if="{{sceneList.length === 0}}">暂无手动场景，请先在首页“场景”中创建</view>
+      </scroll-view>
+      <button class="secondary-btn" bindtap="closeScenePicker">取消</button>
     </view>
   </view>
 

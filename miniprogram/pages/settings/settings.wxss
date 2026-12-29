@@ -108,6 +108,118 @@
   min-height: 68rpx;
 }
 
+.scene-bind-row {
+  display: flex;
+  align-items: center;
+  min-height: 68rpx;
+  margin-top: 6rpx;
+  padding: 0 16rpx;
+  border-radius: 16rpx;
+  background: #F3F7FD;
+}
+
+.scene-bind-label {
+  font-size: 24rpx;
+  color: #263650;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+.scene-bind-value {
+  flex: 1;
+  margin-left: 18rpx;
+  font-size: 24rpx;
+  color: #2F6BFF;
+  font-weight: 600;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scene-bind-value.empty {
+  color: #8A96AA;
+  font-weight: 400;
+}
+
+.scene-bind-arrow {
+  margin-left: 10rpx;
+  font-size: 30rpx;
+  color: #AAB5C6;
+  flex-shrink: 0;
+}
+
+.scene-bind-hint {
+  display: block;
+  margin: 10rpx 4rpx 0;
+  font-size: 21rpx;
+  line-height: 1.5;
+  color: #B26A00;
+}
+
+.scene-picker-list {
+  max-height: 52vh;
+  margin: 16rpx 0;
+}
+
+.scene-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18rpx 18rpx;
+  margin-bottom: 10rpx;
+  border-radius: 16rpx;
+  background: #F5F8FD;
+  border: 2rpx solid transparent;
+}
+
+.scene-option.active {
+  background: #EEF4FF;
+  border-color: rgba(47, 107, 255, 0.4);
+}
+
+.scene-option-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.scene-option-name {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #17233D;
+}
+
+.scene-option-sub {
+  margin-top: 4rpx;
+  font-size: 21rpx;
+  color: #8A96AA;
+  line-height: 1.4;
+}
+
+.scene-option-check {
+  margin-left: 12rpx;
+  color: #2F6BFF;
+  font-size: 28rpx;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.scene-picker-state {
+  padding: 40rpx 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.scene-picker-empty {
+  padding: 30rpx 0;
+  text-align: center;
+  font-size: 23rpx;
+  color: #8A96AA;
+}
+
 .head-input {
   width: 190rpx;
   height: 60rpx;

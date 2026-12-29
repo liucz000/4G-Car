@@ -514,6 +514,20 @@
   box-shadow: 0 12rpx 24rpx rgba(217, 45, 32, 0.28), 0 0 0 6rpx rgba(217, 45, 32, 0.12);
 }
 
+.start-btn.done {
+  background: linear-gradient(180deg, #C3CCDA 0%, #9EABC0 100%);
+  box-shadow: 0 8rpx 18rpx rgba(110, 124, 148, 0.18);
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.start-btn.done.active {
+  box-shadow: 0 8rpx 18rpx rgba(110, 124, 148, 0.18);
+}
+
+.start-btn.done .engine-icon-wrap {
+  background: rgba(255, 255, 255, 0.16);
+}
+
 .stop-btn.active {
   box-shadow: 0 10rpx 22rpx rgba(37, 99, 235, 0.28), 0 0 0 6rpx rgba(37, 99, 235, 0.12);
 }

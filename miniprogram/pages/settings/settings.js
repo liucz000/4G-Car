@@ -1,6 +1,7 @@
 const conf = require('../../utils/config');
 const api = require('../../utils/api');
 const proto = require('../../utils/protocol');
+const sceneUtil = require('../../utils/scene');
 const { MiniMqtt } = require('../../utils/mqtt');
 
 function formatNum(value, fallback) {
@@ -105,6 +106,16 @@ Page({
     qidongRows: [],
     stopRows: [],
     kongRows: [],
+    qidongSceneId: '',
+    qidongSceneName: '',
+    xihuoSceneId: '',
+    xihuoSceneName: '',
+    scenePickerVisible: false,
+    scenePickerTarget: '',
+    scenePickerLoading: false,
+    scenePickerError: '',
+    scenePickerSelectedId: '',
+    sceneList: [],
     qidongTpl: { section: 'qidongList', rows: [] },
     stopTpl: { section: 'stop', rows: [] },
     kongTpl: { section: 'kong', rows: [] },
@@ -163,12 +174,18 @@ Page({
       const qidongRows = this.rowsForData('qidongList', root.qidongList);
       const stopRows = this.rowsForData('stop', root.stop);
       const kongRows = this.rowsForData('kong', root.kong);
+      const qidongBinding = this.sceneBindingOf(root, 'qidong');
+      const xihuoBinding = this.sceneBindingOf(root, 'xihuo');
       this.setData({
         loading: false,
         deviceName: String(data.dev.devName || '').trim(),
         qidongName: this.buttonName('qidong', '启动'),
         xihuoName: this.buttonName('xihuo', '熄火'),
         kongName: this.buttonName('kong', '空调'),
+        qidongSceneId: qidongBinding.id,
+        qidongSceneName: qidongBinding.name,
+        xihuoSceneId: xihuoBinding.id,
+        xihuoSceneName: xihuoBinding.name,
         deviceCode: maskedCode,
         prodCode: String(data.dev.prodCode || '').trim(),
         open: {
@@ -274,6 +291,69 @@ Page({
     const entry = btns[key];
     const name = entry && typeof entry === 'object' && entry.name != null ? String(entry.name).trim() : '';
     return name || fallback;
+  },
+
+  sceneBindingOf(root, key) {
+    const btns = root && root.btns && typeof root.btns === 'object' ? root.btns : {};
+    const entry = btns[key];
+    if (!entry || typeof entry !== 'object') return { id: '', name: '' };
+    const rawId = entry.sceneJobid == null ? '' : String(entry.sceneJobid).trim();
+    const id = rawId && rawId !== '0' ? rawId : '';
+    if (!id) return { id: '', name: '' };
+    return {
+      id,
+      name: String(entry.sceneName || '').trim() || ('场景 ' + id)
+    };
+  },
+
+  onPickScene(e) {
+    const target = e.currentTarget.dataset.target === 'xihuo' ? 'xihuo' : 'qidong';
+    this.setData({
+      scenePickerVisible: true,
+      scenePickerTarget: target,
+      scenePickerLoading: true,
+      scenePickerError: '',
+      scenePickerSelectedId: target === 'xihuo' ? this.data.xihuoSceneId : this.data.qidongSceneId,
+      sceneList: []
+    });
+    api.getScenJobs({ type: 1, pageIndex: 1, pageSize: 50, shopId: conf.SHOP_ID }).then((data) => {
+      const list = (data && Array.isArray(data.list) ? data.list : []).map((item) => ({
+        id: String(item.scnJobid),
+        name: String(item.scnName || '').trim() || '未命名场景',
+        summary: sceneUtil.summarizeManualScene(item.scnConf)
+      }));
+      this.setData({ scenePickerLoading: false, sceneList: list });
+    }).catch((err) => {
+      this.setData({
+        scenePickerLoading: false,
+        scenePickerError: (err && err.message) || '加载场景失败'
+      });
+    });
+  },
+
+  closeScenePicker() {
+    this.setData({ scenePickerVisible: false });
+  },
+
+  onPickSceneOption(e) {
+    const index = Number(e.currentTarget.dataset.index);
+    const target = this.data.scenePickerTarget === 'xihuo' ? 'xihuo' : 'qidong';
+    if (index < 0) {
+      if (target === 'qidong') {
+        this.setData({ qidongSceneId: '', qidongSceneName: '' });
+      } else {
+        this.setData({ xihuoSceneId: '', xihuoSceneName: '' });
+      }
+    } else {
+      const item = this.data.sceneList[index];
+      if (!item) return;
+      if (target === 'qidong') {
+        this.setData({ qidongSceneId: item.id, qidongSceneName: item.name });
+      } else {
+        this.setData({ xihuoSceneId: item.id, xihuoSceneName: item.name });
+      }
+    }
+    this.setData({ scenePickerVisible: false });
   },
 
   rowsForData(section, array) {
@@ -731,6 +811,17 @@ Page({
       if (value) entry.name = value;
       else if (!entry.name) entry.name = key;
       if (entry.show === undefined) entry.show = 1;
+      if (key === 'qidong' || key === 'xihuo') {
+        const sceneId = key === 'qidong' ? this.data.qidongSceneId : this.data.xihuoSceneId;
+        const sceneName = key === 'qidong' ? this.data.qidongSceneName : this.data.xihuoSceneName;
+        if (sceneId) {
+          entry.sceneJobid = String(sceneId);
+          entry.sceneName = String(sceneName || '').trim() || ('场景 ' + sceneId);
+        } else {
+          delete entry.sceneJobid;
+          delete entry.sceneName;
+        }
+      }
       btns[key] = entry;
     });
     this.root.btns = btns;

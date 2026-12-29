@@ -2,6 +2,7 @@ const conf = require('../../utils/config');
 const api = require('../../utils/api');
 const lic = require('../../utils/license');
 const proto = require('../../utils/protocol');
+const sceneUtil = require('../../utils/scene');
 const { MiniMqtt } = require('../../utils/mqtt');
 
 const CONSENT_KEY = 'fgc_consent_v1';
@@ -896,8 +897,67 @@ Page({
     });
   },
 
+  boundSceneFor(start) {
+    const btns = this.scnRoot && this.scnRoot.btns;
+    const entry = btns && typeof btns === 'object' ? btns[start ? 'qidong' : 'xihuo'] : null;
+    if (!entry || typeof entry !== 'object') return null;
+    const rawId = entry.sceneJobid == null ? '' : String(entry.sceneJobid).trim();
+    if (!rawId || rawId === '0') return null;
+    return { id: rawId, name: String(entry.sceneName || '').trim() };
+  },
+
+  applyEngineSuccess(start, deviceId) {
+    this.centerActive = start;
+    const id = deviceId || this.deviceId;
+    if (id) {
+      api.storageSet(conf.STORAGE.centerActive(id), start ? '1' : '0');
+      api.storageSet(conf.STORAGE.vehiclePower(id), start ? '1' : '0');
+    }
+    if (start) {
+      this.primaryLockSelection = conf.PRIMARY_LOCK_SELECTION_UNLOCK;
+      if (id) api.storageSet(conf.STORAGE.primaryLock(id), String(this.primaryLockSelection));
+    }
+    this.refreshView();
+  },
+
+  executeBoundScene(start, binding) {
+    if (this.data.centerRunning) return;
+    const runtime = this.runtime;
+    const deviceId = this.deviceId;
+    if (!runtime) {
+      this.toast('请先加载设备');
+      return;
+    }
+    const categoryId = start ? 'qidong' : 'xihuo';
+    const prefix = start ? '启动' : '熄火';
+    this.setData({ centerRunning: true });
+    return api.getJobInfo({ scnJobid: binding.id, shopId: conf.SHOP_ID }).then((job) => {
+      if (!job || !job.scnConf) throw new Error('绑定的场景不存在或已删除');
+      if (this.runtime !== runtime) return null;
+      return sceneUtil.runScene({
+        scnJobid: job.scnJobid != null ? job.scnJobid : binding.id,
+        scnConf: job.scnConf
+      });
+    }).then((result) => {
+      if (result === null) return;
+      if (this.runtime !== runtime) return;
+      this.applyEngineSuccess(start, deviceId);
+      this.toast(prefix + '指令已下发');
+      this.scheduleSnapshot();
+    }).catch((err) => {
+      const message = (err && err.message) || '未知错误';
+      this.log(prefix + '失败：' + message);
+      this.toast(prefix + '失败：' + message);
+    }).then(() => {
+      this.setData({ centerRunning: false });
+      this.refreshView();
+    });
+  },
+
   executeCenterScene(start) {
     if (this.data.centerRunning) return;
+    const binding = this.boundSceneFor(start);
+    if (binding) return this.executeBoundScene(start, binding);
     const root = this.requireSceneConfig();
     if (!root) return;
     const command = proto.buildEngineScene(root);
@@ -906,19 +966,13 @@ Page({
       return;
     }
     const categoryId = start ? 'qidong' : 'xihuo';
+    const runtime = this.runtime;
+    const deviceId = this.deviceId;
     this.setData({ centerRunning: true });
     return this.sendScene(categoryId, command, start ? '启动指令已下发' : '熄火指令已下发',
       start ? '启动失败' : '熄火失败', () => {
-        this.centerActive = start;
-        if (this.deviceId) {
-          api.storageSet(conf.STORAGE.centerActive(this.deviceId), start ? '1' : '0');
-          api.storageSet(conf.STORAGE.vehiclePower(this.deviceId), start ? '1' : '0');
-        }
-        if (start) {
-          this.primaryLockSelection = conf.PRIMARY_LOCK_SELECTION_UNLOCK;
-          api.storageSet(conf.STORAGE.primaryLock(this.deviceId), String(this.primaryLockSelection));
-        }
-        this.refreshView();
+        if (this.runtime !== runtime) return;
+        this.applyEngineSuccess(start, deviceId);
       }).then(() => {
         this.setData({ centerRunning: false });
         this.refreshView();
@@ -1019,6 +1073,10 @@ Page({
 
   onStartTap() {
     if (this.data.centerRunning) return;
+    if (this.centerActive) {
+      this.toast('已启动，如需重新启动请先熄火');
+      return;
+    }
     this.executeCenterScene(true);
   },
 
