@@ -1,0 +1,87 @@
+.legal-page {
+  height: 100vh;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding-left: 24rpx;
+  padding-right: 24rpx;
+  background:
+    radial-gradient(circle at 12% 8%, rgba(98, 155, 255, 0.18), rgba(98, 155, 255, 0) 42%),
+    linear-gradient(180deg, #F6F9FF 0%, #EDF2FA 55%, #E8EEF8 100%);
+}
+
+.legal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 88rpx;
+  margin-bottom: 12rpx;
+  flex-shrink: 0;
+}
+
+.back-btn {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.86);
+  border: 1rpx solid rgba(42, 83, 160, 0.10);
+  box-shadow: 0 6rpx 18rpx rgba(31, 64, 128, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 46rpx;
+  color: #31435F;
+  padding-bottom: 6rpx;
+}
+
+.header-title {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #17233D;
+}
+
+.header-placeholder {
+  width: 64rpx;
+  height: 64rpx;
+}
+
+.legal-scroll {
+  flex: 1;
+  height: 0;
+}
+
+.legal-card {
+  margin-bottom: 40rpx;
+  padding: 30rpx 28rpx;
+  border-radius: 26rpx;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1rpx solid rgba(255, 255, 255, 0.94);
+  box-shadow: 0 10rpx 26rpx rgba(35, 68, 130, 0.07);
+}
+
+.legal-updated {
+  display: block;
+  font-size: 22rpx;
+  color: #8A96AA;
+  margin-bottom: 8rpx;
+}
+
+.legal-section {
+  margin-top: 26rpx;
+}
+
+.legal-section-title {
+  display: block;
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #17233D;
+  margin-bottom: 10rpx;
+}
+
+.legal-p {
+  display: block;
+  font-size: 25rpx;
+  line-height: 1.75;
+  color: #4A5870;
+  margin-bottom: 10rpx;
+}

@@ -107,6 +107,21 @@
     <text wx:else>按钮长按可自定义功能 · 点击车模上传或管理</text>
   </view>
 
+  <!-- 协议与隐私授权弹窗 -->
+  <view class="mask" wx:if="{{showConsent}}">
+    <view class="modal-card">
+      <view class="modal-badge">AGREEMENT</view>
+      <text class="modal-title">用户服务协议与隐私政策</text>
+      <text class="modal-desc">欢迎使用丽达控车。使用前请阅读并同意《用户服务协议》和《隐私政策》，了解我们如何收集和使用你的信息。</text>
+      <view class="legal-links">
+        <text class="legal-link" bindtap="openAgreement">《用户服务协议》</text>
+        <text class="legal-link" bindtap="openPrivacy">《隐私政策》</text>
+      </view>
+      <button class="primary-btn" bindtap="onAgreeConsent">同意并继续</button>
+      <button class="secondary-btn" bindtap="onDisagreeConsent">暂不同意</button>
+    </view>
+  </view>
+
   <!-- 授权弹窗 -->
   <view class="mask" wx:if="{{showLicense}}">
     <view class="modal-card">
@@ -124,6 +139,11 @@
       <text class="error-text" wx:if="{{licenseError}}">{{licenseError}}</text>
       <button class="primary-btn {{licenseSubmitting ? 'disabled' : ''}}" bindtap="onLicenseSubmit">{{licenseSubmitting ? '激活中…' : '激活'}}</button>
       <button class="secondary-btn" wx:if="{{licenseRetryVisible}}" bindtap="onLicenseRetry">重新检查</button>
+      <view class="legal-links compact">
+        <text class="legal-hint">继续即表示已同意</text>
+        <text class="legal-link" bindtap="openAgreement">《用户服务协议》</text>
+        <text class="legal-link" bindtap="openPrivacy">《隐私政策》</text>
+      </view>
     </view>
   </view>
 
@@ -137,6 +157,11 @@
       <input class="modal-input" value="{{password}}" password placeholder="密码" placeholder-class="input-placeholder" bindinput="onPasswordInput" />
       <text class="error-text" wx:if="{{loginError}}">{{loginError}}</text>
       <button class="primary-btn {{loginLoading ? 'disabled' : ''}}" bindtap="onLoginSubmit">{{loginLoading ? '登录中…' : '登录'}}</button>
+      <view class="legal-links compact">
+        <text class="legal-hint">登录即表示已同意</text>
+        <text class="legal-link" bindtap="openAgreement">《用户服务协议》</text>
+        <text class="legal-link" bindtap="openPrivacy">《隐私政策》</text>
+      </view>
     </view>
   </view>
 

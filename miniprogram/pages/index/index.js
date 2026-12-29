@@ -4,6 +4,8 @@ const lic = require('../../utils/license');
 const proto = require('../../utils/protocol');
 const { MiniMqtt } = require('../../utils/mqtt');
 
+const CONSENT_KEY = 'fgc_consent_v1';
+
 function formatLicenseInput(value) {
   const raw = String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
   return raw.length > 4 ? raw.slice(0, 4) + '-' + raw.slice(4) : raw;
@@ -79,6 +81,7 @@ Page({
     licenseDesc: '首次使用需要输入授权码激活本机',
     licenseSubmitting: false,
     licenseRetryVisible: false,
+    showConsent: false,
     showLogin: false,
     phone: '',
     password: '',
@@ -139,10 +142,16 @@ Page({
     this.uploadingCar = false;
     this.setData({ statusBarHeight: info.statusBarHeight || 20 });
     this.loadCarGarage();
+    const consented = api.storageGet(CONSENT_KEY, '') === '1';
+    if (!consented) {
+      this.setData({ showConsent: true });
+      return;
+    }
     this.checkLicense();
   },
 
   onShow() {
+    if (this.data.showConsent) return;
     if (!this.data.licensed) {
       if (!this._licenseChecking && !this._licenseExpired) {
         this.checkLicense();
@@ -203,6 +212,25 @@ Page({
 
   toast(title) {
     wx.showToast({ title: String(title), icon: 'none', duration: 1800 });
+  },
+
+  // ---------- 协议与隐私 ----------
+  openAgreement() {
+    wx.navigateTo({ url: '/pages/legal/legal?type=agreement' });
+  },
+
+  openPrivacy() {
+    wx.navigateTo({ url: '/pages/legal/legal?type=privacy' });
+  },
+
+  onAgreeConsent() {
+    api.storageSet(CONSENT_KEY, '1');
+    this.setData({ showConsent: false });
+    this.checkLicense();
+  },
+
+  onDisagreeConsent() {
+    this.toast('需同意《用户服务协议》和《隐私政策》后才能使用');
   },
 
   // ---------- 授权 ----------
@@ -348,6 +376,10 @@ Page({
 
   onLoginSubmit() {
     if (this.data.loginLoading) return;
+    if (api.storageGet(CONSENT_KEY, '') !== '1') {
+      this.setData({ showLogin: false, showConsent: true });
+      return;
+    }
     const phone = this.data.phone.trim();
     const password = this.data.password;
     if (!phone || !password) {

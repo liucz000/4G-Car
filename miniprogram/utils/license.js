@@ -66,6 +66,9 @@ const STATIC_CODE_HASHES = [
 const CODE_LENGTH = 8;
 const LICENSE_KEY = 'fgc_license_code';
 const USED_KEY = 'fgc_used_license_codes';
+const SERVER_LICENSED_KEY = 'fgc_server_licensed';
+const TRIAL_DEADLINE_KEY = 'fgc_trial_deadline';
+const TRIAL_MS = 12 * 60 * 60 * 1000;
 
 function getStored(key, fallback) {
   try {
@@ -159,7 +162,47 @@ function getStatus() {
       remainingSeconds: 0
     });
   }
-  return callCloud('/license/status', {});
+  const cachedLicensed = getStored(SERVER_LICENSED_KEY, '') === '1';
+  return callCloud('/license/status', {}).then((status) => {
+    if (status && status.licensed) {
+      setStored(SERVER_LICENSED_KEY, '1');
+      removeStored(TRIAL_DEADLINE_KEY);
+      return status;
+    }
+    removeStored(SERVER_LICENSED_KEY);
+    if (status && status.trialActive) {
+      const remainingMs = Math.max(0, Number(status.remainingSeconds) || 0) * 1000;
+      setStored(TRIAL_DEADLINE_KEY, Date.now() + remainingMs);
+      return status;
+    }
+    removeStored(TRIAL_DEADLINE_KEY);
+    return status;
+  }).catch((err) => {
+    if (cachedLicensed) {
+      return {
+        licensed: true,
+        trialActive: false,
+        expired: false,
+        remainingSeconds: 0
+      };
+    }
+    let deadline = Number(getStored(TRIAL_DEADLINE_KEY, 0)) || 0;
+    if (!deadline) {
+      deadline = Date.now() + TRIAL_MS;
+      setStored(TRIAL_DEADLINE_KEY, deadline);
+    }
+    const remainingMs = deadline - Date.now();
+    if (remainingMs > 0) {
+      return {
+        licensed: false,
+        trialActive: true,
+        expired: false,
+        remainingSeconds: Math.ceil(remainingMs / 1000),
+        offline: true
+      };
+    }
+    throw err;
+  });
 }
 
 function activate(input) {
@@ -170,6 +213,8 @@ function activate(input) {
     if (!setStored(LICENSE_KEY, hash)) {
       return { ok: false, error: '无法保存授权状态，请检查小程序存储权限' };
     }
+    setStored(SERVER_LICENSED_KEY, '1');
+    removeStored(TRIAL_DEADLINE_KEY);
     const used = loadUsed();
     if (used.indexOf(hash) < 0) {
       used.push(hash);
