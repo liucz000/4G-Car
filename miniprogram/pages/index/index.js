@@ -1589,7 +1589,7 @@ Page({
   },
 
   onMenuTap() {
-    const items = ['场景', '刷新数据', '切换设备', '按钮设置', '设备复位', '退出账号'];
+    const items = ['场景模式', '刷新数据', '切换设备', '按钮设置', '设备复位', '退出账号'];
     wx.showActionSheet({
       itemList: items,
       success: (res) => {

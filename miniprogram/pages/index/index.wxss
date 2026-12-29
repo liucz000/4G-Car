@@ -92,16 +92,6 @@
 .topbar-actions {
   display: flex;
   align-items: center;
-  gap: 14rpx;
-}
-
-.scene-entry {
-  width: auto;
-  padding: 0 20rpx;
-  border-radius: 999rpx;
-  font-size: 24rpx;
-  font-weight: 600;
-  color: #2F6BFF;
 }
 
 .icon-btn {
