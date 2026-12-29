@@ -1,7 +1,7 @@
-<view class="scene-page" style="padding-top: {{statusBarHeight + 10}}px;">
+<view class="scene-page" style="padding-top: {{statusBarHeight + 24}}px;">
   <view class="scene-header">
     <view class="back-btn" bindtap="onBack">‹</view>
-    <text class="header-title">场景</text>
+    <text class="header-title">场景模式</text>
     <view class="header-action" bindtap="openCreate">{{tabIndex === 0 ? '新建场景' : (tabIndex === 1 ? '新建自动化' : '新建联动')}}</view>
   </view>
 
