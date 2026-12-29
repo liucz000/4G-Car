@@ -6,6 +6,7 @@ const sceneUtil = require('../../utils/scene');
 const { MiniMqtt } = require('../../utils/mqtt');
 
 const CONSENT_KEY = 'fgc_consent_v1';
+const START_COOLDOWN_MS = 3 * 60 * 1000;
 
 function formatLicenseInput(value) {
   const raw = String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
@@ -103,6 +104,7 @@ Page({
     centerSub: 'START',
     centerActive: false,
     centerRunning: false,
+    startCooldown: false,
     carId: conf.PLACEHOLDER_CAR.id,
     carSrc: conf.PLACEHOLDER_CAR.file,
     carName: conf.PLACEHOLDER_CAR.name,
@@ -180,6 +182,7 @@ Page({
 
   onUnload() {
     this.clearTrialTimer();
+    this.clearStartCooldown();
     this.teardown();
   },
 
@@ -188,6 +191,7 @@ Page({
       clearTimeout(this.timerSnapshot);
       this.timerSnapshot = null;
     }
+    this.clearStartCooldown();
     if (this.mqtt) {
       try {
         this.mqtt.disconnect();
@@ -906,6 +910,31 @@ Page({
     return { id: rawId, name: String(entry.sceneName || '').trim() };
   },
 
+  clearStartCooldown() {
+    if (this.startCooldownTimer) {
+      clearTimeout(this.startCooldownTimer);
+      this.startCooldownTimer = null;
+    }
+    this.startCooldownUntil = 0;
+    if (this.data.startCooldown) this.setData({ startCooldown: false });
+  },
+
+  startStartCooldown() {
+    this.clearStartCooldown();
+    this.startCooldownUntil = Date.now() + START_COOLDOWN_MS;
+    this.setData({ startCooldown: true });
+    this.startCooldownTimer = setTimeout(() => {
+      this.startCooldownTimer = null;
+      this.startCooldownUntil = 0;
+      this.setData({ startCooldown: false });
+      this.refreshView();
+    }, START_COOLDOWN_MS);
+  },
+
+  isStartCooldownActive() {
+    return !!this.data.startCooldown || (this.startCooldownUntil > 0 && Date.now() < this.startCooldownUntil);
+  },
+
   applyEngineSuccess(start, deviceId) {
     this.centerActive = start;
     const id = deviceId || this.deviceId;
@@ -916,6 +945,9 @@ Page({
     if (start) {
       this.primaryLockSelection = conf.PRIMARY_LOCK_SELECTION_UNLOCK;
       if (id) api.storageSet(conf.STORAGE.primaryLock(id), String(this.primaryLockSelection));
+      this.startStartCooldown();
+    } else {
+      this.clearStartCooldown();
     }
     this.refreshView();
   },
@@ -1073,8 +1105,8 @@ Page({
 
   onStartTap() {
     if (this.data.centerRunning) return;
-    if (this.centerActive) {
-      this.toast('已启动，如需重新启动请先熄火');
+    if (this.isStartCooldownActive()) {
+      this.toast('刚刚已启动，请稍候再试或先熄火');
       return;
     }
     this.executeCenterScene(true);

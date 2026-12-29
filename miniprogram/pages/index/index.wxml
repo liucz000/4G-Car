@@ -83,13 +83,13 @@
       </view>
 
       <view class="engine-panel">
-        <view class="engine-btn start-btn {{centerActive ? 'active done' : ''}} {{centerRunning ? 'running' : ''}}" hover-class="{{centerActive || centerRunning ? 'none' : 'engine-pressed'}}" hover-stay-time="90" bindtap="onStartTap">
+        <view class="engine-btn start-btn {{centerActive ? 'active' : ''}} {{startCooldown ? 'done' : ''}} {{centerRunning ? 'running' : ''}}" hover-class="{{startCooldown || centerRunning ? 'none' : 'engine-pressed'}}" hover-stay-time="90" bindtap="onStartTap">
           <view class="engine-icon-wrap">
             <image class="engine-icon" src="/assets/icons/power.png"></image>
           </view>
           <text class="engine-label">{{startLabel}}</text>
           <view class="engine-divider"></view>
-          <text class="engine-sub">{{centerActive ? 'STARTED' : 'START'}}</text>
+          <text class="engine-sub">{{startCooldown ? 'STARTED' : 'START'}}</text>
         </view>
         <view class="engine-btn stop-btn {{centerActive ? 'active' : ''}} {{centerRunning ? 'running' : ''}}" hover-class="engine-pressed" hover-stay-time="90" bindtap="onStopTap">
           <view class="engine-icon-wrap small">
