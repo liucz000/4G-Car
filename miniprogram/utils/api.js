@@ -77,7 +77,9 @@ function apiRequest(path, options) {
       header.Authorization = 'Bearer ' + current.token.access_token;
     }
     if (opts.body !== undefined) {
-      if (opts.form) {
+      if (method === 'GET') {
+        data = opts.body;
+      } else if (opts.form) {
         header['Content-Type'] = 'application/x-www-form-urlencoded';
         data = buildForm(opts.body);
       } else {
@@ -187,8 +189,88 @@ async function showArticle(articleId) {
   return apiRequest('article/showContent', { body: { articleId } });
 }
 
+// ---------- 场景 ----------
+async function getScenJobs(body) {
+  return apiRequest('scn/getScenJobs', { body });
+}
+
+async function getJobInfo(body) {
+  return apiRequest('scn/getJobInfo', { body });
+}
+
+async function saveJobConf(body) {
+  return apiRequest('scn/saveJobConf', { body });
+}
+
+async function delScenJob(body) {
+  return apiRequest('scn/delScenJob', { method: 'GET', body });
+}
+
+async function runJob(body) {
+  return apiRequest('scn/runJob', { body });
+}
+
+async function getDevStatus(body) {
+  return apiRequest('scn/getDevStatus', { body });
+}
+
+async function getAutoList(body) {
+  return apiRequest('scn/getAutoList', { body });
+}
+
+async function getPlan(body) {
+  return apiRequest('scn/getPlan', { body });
+}
+
+async function savePlan(body) {
+  return apiRequest('scn/savePlan', { body });
+}
+
+async function delPlan(body) {
+  return apiRequest('scn/delPlan', { body });
+}
+
+async function changePlan(body) {
+  return apiRequest('scn/changePlan', { body });
+}
+
+async function testCron(body) {
+  return apiRequest('scn/testCron', { body });
+}
+
+async function saveLianDo(body) {
+  return apiRequest('scn/saveLianDo', { body });
+}
+
+async function getDevConf(body) {
+  return apiRequest('device/getDevConf', { body });
+}
+
+async function getScenCateList(body) {
+  return apiRequest('scn/getScenCateList', { body });
+}
+
+async function saveScen(body) {
+  return apiRequest('scn/saveScen', { body });
+}
+
+async function delScenCate(body) {
+  return apiRequest('scn/delScenCate', { method: 'GET', body });
+}
+
+async function getScnDevList(body) {
+  return apiRequest('scn/getScnDevList', { body });
+}
+
+async function saveDevScen(body) {
+  return apiRequest('scn/saveDevScen', { body });
+}
+
 module.exports = {
   loadSession, getSession, clearSession, apiRequest, login,
   fetchDeviceList, queryDeviceConfig, loadScnConf, sendSceneRequest, saveConf, saveDevConf, showArticle,
+  getScenJobs, getJobInfo, saveJobConf, delScenJob, runJob, getDevStatus,
+  getAutoList, getPlan, savePlan, delPlan, changePlan, testCron, saveLianDo, getDevConf,
+  getScenCateList, saveScen, delScenCate, getScnDevList, saveDevScen,
   storageGet, storageSet
 };

@@ -1499,18 +1499,36 @@ Page({
   },
 
   onMenuTap() {
-    const items = ['刷新数据', '切换设备', '按钮设置', '设备复位', '退出账号'];
+    const items = ['场景', '刷新数据', '切换设备', '按钮设置', '设备复位', '退出账号'];
     wx.showActionSheet({
       itemList: items,
       success: (res) => {
         const index = res.tapIndex;
-        if (index === 0) this.refreshData();
-        else if (index === 1) this.openDevicePicker(false);
-        else if (index === 2) this.openSettings();
-        else if (index === 3) this.confirmResetDevice();
-        else if (index === 4) this.logoutAccount();
+        if (index === 0) this.openScenes();
+        else if (index === 1) this.refreshData();
+        else if (index === 2) this.openDevicePicker(false);
+        else if (index === 3) this.openSettings();
+        else if (index === 4) this.confirmResetDevice();
+        else if (index === 5) this.logoutAccount();
       }
     });
+  },
+
+  openScenes() {
+    if (!this.data.licensed) {
+      this.toast('请先激活授权');
+      return;
+    }
+    if (!api.getSession()) {
+      this.setData({
+        showLogin: true,
+        phone: api.storageGet(conf.STORAGE.phone, '') || '',
+        password: '',
+        loginError: ''
+      });
+      return;
+    }
+    wx.navigateTo({ url: '/pages/scenes/scenes' });
   },
 
   openSettings() {

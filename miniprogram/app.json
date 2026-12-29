@@ -2,7 +2,13 @@
   "pages": [
     "pages/index/index",
     "pages/settings/settings",
-    "pages/legal/legal"
+    "pages/legal/legal",
+    "pages/scenes/scenes",
+    "pages/scene-edit/scene-edit",
+    "pages/scene-device/scene-device",
+    "pages/scene-plan/scene-plan",
+    "pages/scene-link/scene-link",
+    "pages/scene-cate/scene-cate"
   ],
   "window": {
     "navigationStyle": "custom",

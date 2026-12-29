@@ -1,0 +1,82 @@
+<view class="scene-page" style="padding-top: {{statusBarHeight + 10}}px;">
+  <view class="scene-header">
+    <view class="back-btn" bindtap="onBack">‹</view>
+    <text class="header-title">{{title}}</text>
+    <view class="header-placeholder"></view>
+  </view>
+
+  <view class="state-card" wx:if="{{loading}}">
+    <view class="loading-spinner"></view>
+    <text class="state-text">正在加载联动控制…</text>
+  </view>
+
+  <view class="state-card" wx:elif="{{error}}">
+    <text class="state-text error">{{error}}</text>
+    <button class="btn-secondary btn-sm" style="margin-top: 20rpx;" bindtap="loadJob">重新加载</button>
+  </view>
+
+  <block wx:else>
+    <view class="form-card">
+      <view class="form-row">
+        <text class="form-label">联动名称</text>
+        <input class="form-input" maxlength="20" value="{{scnName}}" placeholder="请输入联动名称" placeholder-class="placeholder" bindinput="onNameInput" />
+      </view>
+    </view>
+
+    <view class="section-label">当触发设备</view>
+    <view class="form-card">
+      <view class="form-row" bindtap="pickTrigger">
+        <text class="form-label">触发设备</text>
+        <text class="form-value {{trigger.code ? '' : 'placeholder'}}">{{trigger.code ? trigger.devName : '请选择设备'}}</text>
+        <text class="form-arrow">›</text>
+      </view>
+      <view class="form-row">
+        <text class="form-label">触发方式</text>
+        <view class="chip-row form-chips">
+          <view class="chip {{modIndex === 0 ? 'active' : ''}}" data-index="0" bindtap="onModTap">In信号</view>
+          <view class="chip {{modIndex === 1 ? 'active' : ''}}" data-index="1" bindtap="onModTap">通道</view>
+        </view>
+      </view>
+      <picker wx:if="{{modIndex === 1}}" mode="selector" range="{{triggerChannels}}" range-key="name" value="{{triggerChannelIndex}}" bindchange="onTriggerChannelChange">
+        <view class="form-row">
+          <text class="form-label">触发通道</text>
+          <text class="form-value {{triggerChannelName ? '' : 'placeholder'}}">{{triggerChannelName || '请先选择设备'}}</text>
+          <text class="form-arrow">›</text>
+        </view>
+      </picker>
+      <view class="form-row">
+        <text class="form-label">触发状态</text>
+        <view class="chip-row form-chips">
+          <view class="chip {{triggerUd === 1 ? 'active' : ''}}" data-ud="1" bindtap="onTriggerUdTap">开</view>
+          <view class="chip {{triggerUd === 0 ? 'active' : ''}}" data-ud="0" bindtap="onTriggerUdTap">关</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="section-label">则控制目标设备</view>
+    <view class="form-card">
+      <view class="form-row" bindtap="pickTarget">
+        <text class="form-label">目标设备</text>
+        <text class="form-value {{target.code ? '' : 'placeholder'}}">{{target.code ? target.devName : '请选择设备'}}</text>
+        <text class="form-arrow">›</text>
+      </view>
+      <picker mode="selector" range="{{targetChannels}}" range-key="name" value="{{targetChannelIndex}}" bindchange="onTargetChannelChange">
+        <view class="form-row">
+          <text class="form-label">目标通道</text>
+          <text class="form-value {{targetChannelName ? '' : 'placeholder'}}">{{targetChannelName || '请先选择设备'}}</text>
+          <text class="form-arrow">›</text>
+        </view>
+      </picker>
+      <view class="form-row">
+        <text class="form-label">目标状态</text>
+        <view class="chip-row form-chips">
+          <view class="chip {{targetUd === 1 ? 'active' : ''}}" data-ud="1" bindtap="onTargetUdTap">开</view>
+          <view class="chip {{targetUd === 0 ? 'active' : ''}}" data-ud="0" bindtap="onTargetUdTap">关</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="toast-tip">联动控制由服务端按设备状态变化自动触发，保存后默认启用。</view>
+    <button class="btn-primary btn-block {{saving ? 'btn-disabled' : ''}}" style="margin-top: 24rpx;" bindtap="onSave">{{saving ? '保存中…' : '保存联动控制'}}</button>
+  </block>
+</view>

@@ -8,6 +8,7 @@
       </view>
     </view>
     <view class="topbar-actions">
+      <view class="icon-btn scene-entry" hover-class="icon-btn-pressed" bindtap="openScenes">场景</view>
       <view class="icon-btn {{refreshing ? 'spinning' : ''}}" hover-class="icon-btn-pressed" bindtap="onRefreshTap">↻</view>
       <view class="icon-btn menu-btn" hover-class="icon-btn-pressed" bindtap="onMenuTap">⋯</view>
     </view>

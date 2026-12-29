@@ -1,0 +1,172 @@
+<view class="scene-page" style="padding-top: {{statusBarHeight + 10}}px;">
+  <view class="scene-header">
+    <view class="back-btn" bindtap="onBack">‹</view>
+    <text class="header-title">自动化计划</text>
+    <view class="header-placeholder"></view>
+  </view>
+
+  <view class="state-card" wx:if="{{loading}}">
+    <view class="loading-spinner"></view>
+    <text class="state-text">正在加载计划…</text>
+  </view>
+
+  <view class="state-card" wx:elif="{{error}}">
+    <text class="state-text error">{{error}}</text>
+    <button class="btn-secondary btn-sm" style="margin-top: 20rpx;" bindtap="loadPlan">重新加载</button>
+  </view>
+
+  <block wx:else>
+    <view class="form-card">
+      <view class="form-row">
+        <text class="form-label">计划名称</text>
+        <input class="form-input" maxlength="20" value="{{planName}}" placeholder="请输入计划名称" placeholder-class="placeholder" bindinput="onPlanNameInput" />
+      </view>
+      <view class="form-row">
+        <text class="form-label">关联场景</text>
+        <text class="form-value">{{scnName || '未命名场景'}}</text>
+      </view>
+    </view>
+
+    <view class="section-label">执行方式</view>
+    <view class="tabs type-tabs">
+      <view class="tab {{type === 0 ? 'active' : ''}}" data-type="0" bindtap="onTypeTap">定时执行</view>
+      <view class="tab {{type === 1 ? 'active' : ''}}" data-type="1" bindtap="onTypeTap">固定频率</view>
+      <view class="tab {{type === 2 ? 'active' : ''}}" data-type="2" bindtap="onTypeTap">循环执行</view>
+    </view>
+
+    <!-- 定时执行 -->
+    <view class="form-card" wx:if="{{type === 0}}">
+      <view class="form-row">
+        <text class="form-label">重复方式</text>
+        <view class="chip-row form-chips">
+          <view class="chip {{timeMode === 0 ? 'active' : ''}}" data-mode="0" bindtap="onTimeModeTap">仅一次</view>
+          <view class="chip {{timeMode === 1 ? 'active' : ''}}" data-mode="1" bindtap="onTimeModeTap">每天</view>
+          <view class="chip {{timeMode === 2 ? 'active' : ''}}" data-mode="2" bindtap="onTimeModeTap">每周</view>
+        </view>
+      </view>
+      <picker wx:if="{{timeMode === 0}}" mode="date" value="{{date}}" bindchange="onDateChange">
+        <view class="form-row">
+          <text class="form-label">执行日期</text>
+          <text class="form-value">{{date}}</text>
+          <text class="form-arrow">›</text>
+        </view>
+      </picker>
+      <picker mode="time" value="{{time}}" bindchange="onTimeChange">
+        <view class="form-row">
+          <text class="form-label">执行时间</text>
+          <text class="form-value">{{time}}</text>
+          <text class="form-arrow">›</text>
+        </view>
+      </picker>
+      <view class="form-row week-row" wx:if="{{timeMode === 2}}">
+        <text class="form-label">重复日期</text>
+        <view class="chip-row form-chips">
+          <view class="chip week-chip {{weekdays[index] ? 'active' : ''}}" wx:for="{{weekLabels}}" wx:key="*this" data-index="{{index}}" bindtap="onWeekdayTap">周{{item}}</view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 固定频率 -->
+    <view class="form-card" wx:if="{{type === 1}}">
+      <view class="form-row">
+        <text class="form-label">重复方式</text>
+        <view class="chip-row form-chips">
+          <view class="chip {{cycleMode === 0 ? 'active' : ''}}" data-mode="0" bindtap="onCycleModeTap">每天</view>
+          <view class="chip {{cycleMode === 1 ? 'active' : ''}}" data-mode="1" bindtap="onCycleModeTap">每周</view>
+        </view>
+      </view>
+      <view class="form-row week-row" wx:if="{{cycleMode === 1}}">
+        <text class="form-label">重复日期</text>
+        <view class="chip-row form-chips">
+          <view class="chip week-chip {{weekdays[index] ? 'active' : ''}}" wx:for="{{weekLabels}}" wx:key="*this" data-index="{{index}}" bindtap="onWeekdayTap">周{{item}}</view>
+        </view>
+      </view>
+      <picker mode="time" value="{{spanStart}}" bindchange="onSpanStartChange">
+        <view class="form-row">
+          <text class="form-label">开始时间</text>
+          <text class="form-value">{{spanStart}}</text>
+          <text class="form-arrow">›</text>
+        </view>
+      </picker>
+      <picker mode="time" value="{{spanEnd}}" bindchange="onSpanEndChange">
+        <view class="form-row">
+          <text class="form-label">结束时间</text>
+          <text class="form-value">{{spanEnd}}</text>
+          <text class="form-arrow">›</text>
+        </view>
+      </picker>
+      <view class="form-row">
+        <text class="form-label">执行间隔</text>
+        <input class="form-input" type="number" value="{{freq}}" bindinput="onFreqInput" />
+        <picker mode="selector" range="{{freqUnits}}" range-key="label" value="{{freqUnitIndex}}" bindchange="onFreqUnitChange">
+          <view class="unit-picker">{{freqUnitLabel}} ▾</view>
+        </picker>
+      </view>
+    </view>
+
+    <!-- 循环执行 -->
+    <view class="form-card" wx:if="{{type === 2}}">
+      <view class="form-row">
+        <text class="form-label">重复方式</text>
+        <view class="chip-row form-chips">
+          <view class="chip {{cycleMode === 0 ? 'active' : ''}}" data-mode="0" bindtap="onCycleModeTap">每天</view>
+          <view class="chip {{cycleMode === 1 ? 'active' : ''}}" data-mode="1" bindtap="onCycleModeTap">每周</view>
+        </view>
+      </view>
+      <view class="form-row week-row" wx:if="{{cycleMode === 1}}">
+        <text class="form-label">重复日期</text>
+        <view class="chip-row form-chips">
+          <view class="chip week-chip {{weekdays[index] ? 'active' : ''}}" wx:for="{{weekLabels}}" wx:key="*this" data-index="{{index}}" bindtap="onWeekdayTap">周{{item}}</view>
+        </view>
+      </view>
+      <picker mode="time" value="{{loopStart}}" bindchange="onLoopStartChange">
+        <view class="form-row">
+          <text class="form-label">开始时间</text>
+          <text class="form-value">{{loopStart}}</text>
+          <text class="form-arrow">›</text>
+        </view>
+      </picker>
+      <picker mode="time" value="{{loopEnd}}" bindchange="onLoopEndChange">
+        <view class="form-row">
+          <text class="form-label">结束时间</text>
+          <text class="form-value">{{loopEnd}}</text>
+          <text class="form-arrow">›</text>
+        </view>
+      </picker>
+      <view class="form-row">
+        <text class="form-label">开启时长</text>
+        <input class="form-input" type="number" value="{{openDur}}" bindinput="onOpenDurInput" />
+        <picker mode="selector" range="{{openUnits}}" range-key="label" value="{{openUnitIndex}}" bindchange="onOpenUnitChange">
+          <view class="unit-picker">{{openUnitLabel}} ▾</view>
+        </picker>
+      </view>
+      <view class="form-row">
+        <text class="form-label">关闭时长</text>
+        <input class="form-input" type="number" value="{{closeDur}}" bindinput="onCloseDurInput" />
+        <picker mode="selector" range="{{closeUnits}}" range-key="label" value="{{closeUnitIndex}}" bindchange="onCloseUnitChange">
+          <view class="unit-picker">{{closeUnitLabel}} ▾</view>
+        </picker>
+      </view>
+    </view>
+
+    <view class="toast-tip">计划启用后会按设定时间自动执行所选场景；可先在列表中创建并测试执行时间。</view>
+    <view class="plan-buttons">
+      <button class="btn-secondary" bindtap="onTest">测试执行时间</button>
+      <button class="btn-primary {{saving ? 'btn-disabled' : ''}}" bindtap="onSave">{{saving ? '保存中…' : '保存计划'}}</button>
+    </view>
+  </block>
+
+  <!-- 测试结果弹窗 -->
+  <view class="mask" wx:if="{{showTestModal}}" bindtap="closeTestModal">
+    <view class="modal-card" catchtap="noop">
+      <text class="modal-title">最近执行时间</text>
+      <text class="modal-desc">按当前配置计算出的执行时间</text>
+      <scroll-view class="popup-scroll" scroll-y>
+        <view class="time-row" wx:for="{{testTimes}}" wx:key="*this">{{item}}</view>
+      </scroll-view>
+      <view class="modal-actions">
+        <button class="btn-primary" bindtap="closeTestModal">知道了</button>
+      </view>
+    </view>
+  </view>
+</view>

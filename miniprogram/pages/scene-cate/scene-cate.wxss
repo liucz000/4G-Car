@@ -1,0 +1,19 @@
+@import '../scenes/scene-common.wxss';
+
+.check-box {
+  width: 44rpx;
+  height: 44rpx;
+  border-radius: 50%;
+  border: 2rpx solid #CFD8E6;
+  color: #FFFFFF;
+  font-size: 26rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.check-box.on {
+  background: linear-gradient(145deg, #3F7BFF, #2457E6);
+  border-color: transparent;
+}

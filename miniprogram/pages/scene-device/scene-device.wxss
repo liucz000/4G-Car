@@ -1,0 +1,73 @@
+@import '../scenes/scene-common.wxss';
+
+.device-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 22rpx 24rpx;
+}
+
+.device-row.selected {
+  border-color: rgba(47, 107, 255, 0.45);
+  background: #F5F8FF;
+}
+
+.device-row-main {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+
+.online-dot {
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 50%;
+  margin-right: 16rpx;
+  flex-shrink: 0;
+}
+
+.online-dot.on {
+  background: #22B573;
+  box-shadow: 0 0 0 6rpx rgba(34, 181, 115, 0.14);
+}
+
+.online-dot.off {
+  background: #C3CCDA;
+}
+
+.device-row-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.device-row-name {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #17233D;
+}
+
+.device-row-sub {
+  margin-top: 4rpx;
+  font-size: 22rpx;
+  color: #8A96AA;
+}
+
+.check-box {
+  width: 44rpx;
+  height: 44rpx;
+  border-radius: 50%;
+  border: 2rpx solid #CFD8E6;
+  color: #FFFFFF;
+  font-size: 26rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.check-box.on {
+  background: linear-gradient(145deg, #3F7BFF, #2457E6);
+  border-color: transparent;
+}

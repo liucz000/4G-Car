@@ -1,0 +1,11 @@
+@import '../scenes/scene-common.wxss';
+
+.placeholder {
+  color: #AAB5C6;
+}
+
+.form-chips {
+  flex: 1;
+  justify-content: flex-end;
+  margin-top: 0;
+}

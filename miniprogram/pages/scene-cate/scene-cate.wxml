@@ -1,0 +1,69 @@
+<view class="scene-page" style="padding-top: {{statusBarHeight + 10}}px;">
+  <view class="scene-header">
+    <view class="back-btn" bindtap="onBack">‹</view>
+    <text class="header-title">场景分类</text>
+    <view class="header-action" bindtap="onAdd">新建分类</view>
+  </view>
+
+  <view class="state-card" wx:if="{{loading}}">
+    <view class="loading-spinner"></view>
+    <text class="state-text">正在加载分类…</text>
+  </view>
+
+  <view class="state-card" wx:elif="{{error}}">
+    <text class="state-text error">{{error}}</text>
+    <button class="btn-secondary btn-sm" style="margin-top: 20rpx;" bindtap="loadList">重新加载</button>
+  </view>
+
+  <view class="state-card" wx:elif="{{list.length === 0}}">
+    <text class="state-text">还没有场景分类，点击右上角“新建分类”创建</text>
+  </view>
+
+  <block wx:else>
+    <view class="card" wx:for="{{list}}" wx:key="scnId">
+      <view class="card-head">
+        <text class="card-title">{{item.scnName}}</text>
+      </view>
+      <view class="card-actions">
+        <button class="btn-primary btn-sm" data-index="{{index}}" bindtap="onBind">绑定设备</button>
+        <button class="btn-secondary btn-sm" data-index="{{index}}" bindtap="onEdit">编辑</button>
+        <button class="btn-danger btn-sm" data-index="{{index}}" bindtap="onDelete">删除</button>
+      </view>
+    </view>
+  </block>
+
+  <!-- 分类名称弹窗 -->
+  <view class="mask" wx:if="{{showNameModal}}" bindtap="closeNameModal">
+    <view class="modal-card" catchtap="noop">
+      <text class="modal-title">{{modalTitle}}</text>
+      <input class="modal-input" maxlength="20" value="{{editingName}}" placeholder="请输入分类名称" bindinput="onNameInput" />
+      <view class="modal-actions">
+        <button class="btn-ghost" bindtap="closeNameModal">取消</button>
+        <button class="btn-primary {{saving ? 'btn-disabled' : ''}}" bindtap="onSaveName">{{saving ? '保存中…' : '保存'}}</button>
+      </view>
+    </view>
+  </view>
+
+  <!-- 绑定设备弹窗 -->
+  <view class="mask" wx:if="{{showDevModal}}" bindtap="closeDevModal">
+    <view class="modal-card" catchtap="noop">
+      <text class="modal-title">{{bindingName}}</text>
+      <text class="modal-desc">选择该分类下展示的设备</text>
+      <view class="state-card" wx:if="{{devLoading}}" style="margin-top: 16rpx;">
+        <view class="loading-spinner"></view>
+        <text class="state-text">正在加载设备…</text>
+      </view>
+      <scroll-view class="popup-scroll" scroll-y wx:else>
+        <view class="state-text" wx:if="{{devList.length === 0}}" style="padding: 30rpx 0; text-align: center;">账号下没有可用设备</view>
+        <view class="option-row" wx:for="{{devList}}" wx:key="devId" data-index="{{index}}" bindtap="onToggleDev">
+          <text>{{item.devName}}</text>
+          <view class="check-box {{item.ck ? 'on' : ''}}">{{item.ck ? '✓' : ''}}</view>
+        </view>
+      </scroll-view>
+      <view class="modal-actions">
+        <button class="btn-ghost" bindtap="closeDevModal">取消</button>
+        <button class="btn-primary {{saving ? 'btn-disabled' : ''}}" bindtap="onSaveDev">{{saving ? '保存中…' : '保存'}}</button>
+      </view>
+    </view>
+  </view>
+</view>

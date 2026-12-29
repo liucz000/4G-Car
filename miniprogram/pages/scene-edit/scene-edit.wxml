@@ -1,0 +1,105 @@
+<view class="scene-page edit-page" style="padding-top: {{statusBarHeight + 10}}px;">
+  <view class="scene-header">
+    <view class="back-btn" bindtap="onBack">‹</view>
+    <text class="header-title">{{title}}</text>
+    <view class="header-placeholder"></view>
+  </view>
+
+  <view class="state-card" wx:if="{{loading}}">
+    <view class="loading-spinner"></view>
+    <text class="state-text">正在加载场景…</text>
+  </view>
+
+  <view class="state-card" wx:elif="{{error}}">
+    <text class="state-text error">{{error}}</text>
+    <button class="btn-secondary btn-sm" style="margin-top: 20rpx;" bindtap="loadJob">重新加载</button>
+  </view>
+
+  <block wx:else>
+    <view class="form-card">
+      <view class="form-row">
+        <text class="form-label">场景名称</text>
+        <input class="form-input" maxlength="20" value="{{scnName}}" placeholder="请输入场景名称" placeholder-class="placeholder" bindinput="onNameInput" />
+      </view>
+    </view>
+
+    <view class="group-card" wx:for="{{groups}}" wx:for-item="group" wx:for-index="gi">
+      <view class="group-head">
+        <text class="group-title">第 {{gi + 1}} 组{{gi === 0 ? ' · 立即执行' : ''}}</text>
+        <view class="group-head-right">
+          <picker
+            wx:if="{{gi > 0}}"
+            mode="multiSelector"
+            range="{{delayRange}}"
+            value="{{group.delayIndex}}"
+            data-gi="{{gi}}"
+            bindchange="onGroupDelayChange"
+          >
+            <view class="delay-pill">等待 {{group.delaystr || '00:00:05'}} ▾</view>
+          </picker>
+          <view class="group-del" wx:if="{{gi > 0}}" data-gi="{{gi}}" bindtap="deleteGroup">删除本组</view>
+        </view>
+      </view>
+
+      <view class="device-item" wx:for="{{group.list}}" wx:for-item="dev" wx:for-index="di" wx:key="devId">
+        <view class="device-item-main">
+          <text class="device-item-name">{{dev.devName}}</text>
+          <text class="device-item-desc">
+            <block wx:for="{{dev.lu}}" wx:for-item="act" wx:key="type">{{index > 0 ? ' · ' : ''}}{{act.name}}{{act.udstr || '无'}}</block>
+          </text>
+        </view>
+        <view class="device-item-actions">
+          <view class="mini-link" data-gi="{{gi}}" data-di="{{di}}" bindtap="openActionModal">设置动作</view>
+          <view class="mini-link danger" data-gi="{{gi}}" data-di="{{di}}" bindtap="deleteDevice">删除</view>
+        </view>
+      </view>
+
+      <view class="add-device-btn" data-gi="{{gi}}" bindtap="openDevicePicker">＋ 添加设备</view>
+    </view>
+
+    <view class="add-group-btn" wx:if="{{groups[0].list.length > 0}}" bindtap="addNextGroup">＋ 添加下一组（带延时）</view>
+
+    <view class="toast-tip">同一组内设备同时执行；“延时执行下一级动作”用于同一设备多个动作之间的间隔。</view>
+    <view style="height: 150rpx;"></view>
+  </block>
+
+  <view class="bottom-bar" wx:if="{{!loading && !error}}">
+    <button class="btn-primary btn-block {{saving ? 'btn-disabled' : ''}}" bindtap="onSave">{{saving ? '保存中…' : '保存场景'}}</button>
+  </view>
+
+  <!-- 动作设置弹窗 -->
+  <view class="mask" wx:if="{{showActionModal}}" bindtap="closeActionModal">
+    <view class="modal-card action-modal" catchtap="noop">
+      <text class="modal-title">{{actionDevName}}</text>
+      <text class="modal-desc">设置每个通道的动作和延时</text>
+      <scroll-view class="action-scroll" scroll-y>
+        <view class="action-row" wx:for="{{actionChannels}}" wx:key="type">
+          <view class="action-row-head">
+            <text class="action-name">{{item.name}}</text>
+            <view class="chip-row">
+              <view class="chip {{item.ud === 1 ? 'active' : ''}}" data-ai="{{index}}" data-ud="1" bindtap="onActionUdTap">开</view>
+              <view class="chip {{item.ud === 0 ? 'active' : ''}}" data-ai="{{index}}" data-ud="0" bindtap="onActionUdTap">关</view>
+              <view class="chip {{item.ud === 2 ? 'active' : ''}}" data-ai="{{index}}" data-ud="2" bindtap="onActionUdTap">无</view>
+            </view>
+          </view>
+          <picker
+            mode="multiSelector"
+            range="{{delayRange}}"
+            value="{{item.delayIndex}}"
+            data-ai="{{index}}"
+            bindchange="onActionDelayChange"
+          >
+            <view class="action-delay">
+              <text class="action-delay-label">延时执行下一级动作</text>
+              <text class="action-delay-value">{{item.delaystr || '不延时'}} ▾</text>
+            </view>
+          </picker>
+        </view>
+      </scroll-view>
+      <view class="modal-actions">
+        <button class="btn-ghost" bindtap="closeActionModal">取消</button>
+        <button class="btn-primary" bindtap="saveActionModal">确定</button>
+      </view>
+    </view>
+  </view>
+</view>

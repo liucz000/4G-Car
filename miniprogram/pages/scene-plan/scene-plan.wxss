@@ -1,0 +1,63 @@
+@import '../scenes/scene-common.wxss';
+
+.placeholder {
+  color: #AAB5C6;
+}
+
+.type-tabs {
+  margin-bottom: 18rpx;
+}
+
+.form-chips {
+  flex: 1;
+  justify-content: flex-end;
+  margin-top: 0;
+}
+
+.week-row {
+  align-items: flex-start;
+  padding-top: 18rpx;
+  padding-bottom: 18rpx;
+}
+
+.week-row .form-label {
+  padding-top: 12rpx;
+}
+
+.week-chip {
+  min-width: 74rpx;
+  padding: 0 12rpx;
+}
+
+.unit-picker {
+  margin-left: 14rpx;
+  padding: 10rpx 16rpx;
+  border-radius: 14rpx;
+  background: #EEF4FF;
+  color: #2F6BFF;
+  font-size: 23rpx;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.plan-buttons {
+  margin-top: 24rpx;
+  display: flex;
+  gap: 16rpx;
+}
+
+.plan-buttons button {
+  flex: 1;
+}
+
+.time-row {
+  padding: 18rpx 8rpx;
+  border-bottom: 1rpx solid #EEF2F8;
+  font-size: 26rpx;
+  color: #31435F;
+  text-align: center;
+}
+
+.time-row:last-child {
+  border-bottom: none;
+}
