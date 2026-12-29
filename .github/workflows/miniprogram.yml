@@ -1,0 +1,77 @@
+name: Upload Mini Program
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '小程序版本号'
+        required: true
+        default: '1.1'
+      desc:
+        description: '版本备注'
+        required: false
+        default: 'GitHub Actions 上传'
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install miniprogram-ci
+        run: npm install --prefix /tmp/mp-upload miniprogram-ci --no-audit --no-fund
+
+      - name: Write upload key
+        env:
+          WX_MINIPROGRAM_PRIVATE_KEY: ${{ secrets.WX_MINIPROGRAM_PRIVATE_KEY }}
+        run: |
+          if [ -z "$WX_MINIPROGRAM_PRIVATE_KEY" ]; then
+            echo "缺少仓库 Secret：WX_MINIPROGRAM_PRIVATE_KEY" >&2
+            exit 1
+          fi
+          printf '%s' "$WX_MINIPROGRAM_PRIVATE_KEY" > "$RUNNER_TEMP/private.wx6acbe83d7ecb6d1a.key"
+          chmod 600 "$RUNNER_TEMP/private.wx6acbe83d7ecb6d1a.key"
+
+      - name: Upload
+        env:
+          WX_VERSION: ${{ github.event.inputs.version }}
+          WX_DESC: ${{ github.event.inputs.desc }}
+          WX_KEY_PATH: ${{ runner.temp }}/private.wx6acbe83d7ecb6d1a.key
+        run: |
+          node <<'NODE'
+          const ci = require('/tmp/mp-upload/node_modules/miniprogram-ci');
+          const project = new ci.Project({
+            appid: 'wx6acbe83d7ecb6d1a',
+            type: 'miniProgram',
+            projectPath: process.cwd() + '/miniprogram',
+            privateKeyPath: process.env.WX_KEY_PATH,
+            ignores: ['node_modules/**/*']
+          });
+          ci.upload({
+            project,
+            version: process.env.WX_VERSION,
+            desc: process.env.WX_DESC || 'GitHub Actions 上传',
+            setting: { es6: true, es7: true, minify: true, autoPrefixWXSS: true },
+            onProgressUpdate: (info) => {
+              if (info && info.message) console.log(info.message);
+            }
+          }).then((res) => {
+            console.log('UPLOAD_OK', JSON.stringify(res));
+          }).catch((err) => {
+            console.error('UPLOAD_FAIL', err && (err.message || err));
+            process.exit(1);
+          });
+          NODE
+
+      - name: Clean up key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/private.wx6acbe83d7ecb6d1a.key"
