@@ -110,6 +110,10 @@ Page({
     qidongSceneName: '',
     xihuoSceneId: '',
     xihuoSceneName: '',
+    openSceneId: '',
+    openSceneName: '',
+    closeSceneId: '',
+    closeSceneName: '',
     scenePickerVisible: false,
     scenePickerTarget: '',
     scenePickerLoading: false,
@@ -176,6 +180,8 @@ Page({
       const kongRows = this.rowsForData('kong', root.kong);
       const qidongBinding = this.sceneBindingOf(root, 'qidong');
       const xihuoBinding = this.sceneBindingOf(root, 'xihuo');
+      const openBinding = this.sceneBindingOf(root, 'open');
+      const closeBinding = this.sceneBindingOf(root, 'close');
       this.setData({
         loading: false,
         deviceName: String(data.dev.devName || '').trim(),
@@ -186,6 +192,10 @@ Page({
         qidongSceneName: qidongBinding.name,
         xihuoSceneId: xihuoBinding.id,
         xihuoSceneName: xihuoBinding.name,
+        openSceneId: openBinding.id,
+        openSceneName: openBinding.name,
+        closeSceneId: closeBinding.id,
+        closeSceneName: closeBinding.name,
         deviceCode: maskedCode,
         prodCode: String(data.dev.prodCode || '').trim(),
         open: {
@@ -307,13 +317,20 @@ Page({
   },
 
   onPickScene(e) {
-    const target = e.currentTarget.dataset.target === 'xihuo' ? 'xihuo' : 'qidong';
+    const rawTarget = String(e.currentTarget.dataset.target || '');
+    const target = ['qidong', 'xihuo', 'open', 'close'].indexOf(rawTarget) >= 0 ? rawTarget : 'qidong';
+    const selectedMap = {
+      qidong: this.data.qidongSceneId,
+      xihuo: this.data.xihuoSceneId,
+      open: this.data.openSceneId,
+      close: this.data.closeSceneId
+    };
     this.setData({
       scenePickerVisible: true,
       scenePickerTarget: target,
       scenePickerLoading: true,
       scenePickerError: '',
-      scenePickerSelectedId: target === 'xihuo' ? this.data.xihuoSceneId : this.data.qidongSceneId,
+      scenePickerSelectedId: selectedMap[target] || '',
       sceneList: []
     });
     api.getScenJobs({ type: 1, pageIndex: 1, pageSize: 50, shopId: conf.SHOP_ID }).then((data) => {
@@ -337,21 +354,20 @@ Page({
 
   onPickSceneOption(e) {
     const index = Number(e.currentTarget.dataset.index);
-    const target = this.data.scenePickerTarget === 'xihuo' ? 'xihuo' : 'qidong';
+    const target = this.data.scenePickerTarget;
+    const fieldMap = {
+      qidong: ['qidongSceneId', 'qidongSceneName'],
+      xihuo: ['xihuoSceneId', 'xihuoSceneName'],
+      open: ['openSceneId', 'openSceneName'],
+      close: ['closeSceneId', 'closeSceneName']
+    };
+    const fields = fieldMap[target] || fieldMap.qidong;
     if (index < 0) {
-      if (target === 'qidong') {
-        this.setData({ qidongSceneId: '', qidongSceneName: '' });
-      } else {
-        this.setData({ xihuoSceneId: '', xihuoSceneName: '' });
-      }
+      this.setData({ [fields[0]]: '', [fields[1]]: '' });
     } else {
       const item = this.data.sceneList[index];
       if (!item) return;
-      if (target === 'qidong') {
-        this.setData({ qidongSceneId: item.id, qidongSceneName: item.name });
-      } else {
-        this.setData({ xihuoSceneId: item.id, xihuoSceneName: item.name });
-      }
+      this.setData({ [fields[0]]: item.id, [fields[1]]: item.name });
     }
     this.setData({ scenePickerVisible: false });
   },
@@ -811,9 +827,16 @@ Page({
       if (value) entry.name = value;
       else if (!entry.name) entry.name = key;
       if (entry.show === undefined) entry.show = 1;
-      if (key === 'qidong' || key === 'xihuo') {
-        const sceneId = key === 'qidong' ? this.data.qidongSceneId : this.data.xihuoSceneId;
-        const sceneName = key === 'qidong' ? this.data.qidongSceneName : this.data.xihuoSceneName;
+      const sceneFieldMap = {
+        qidong: ['qidongSceneId', 'qidongSceneName'],
+        xihuo: ['xihuoSceneId', 'xihuoSceneName'],
+        open: ['openSceneId', 'openSceneName'],
+        close: ['closeSceneId', 'closeSceneName']
+      };
+      if (sceneFieldMap[key]) {
+        const fields = sceneFieldMap[key];
+        const sceneId = this.data[fields[0]];
+        const sceneName = this.data[fields[1]];
         if (sceneId) {
           entry.sceneJobid = String(sceneId);
           entry.sceneName = String(sceneName || '').trim() || ('场景 ' + sceneId);

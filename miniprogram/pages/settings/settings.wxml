@@ -94,6 +94,12 @@
         <input class="mini-input" type="digit" value="{{open.val0}}" bindinput="onOpenVal0Input" />
         <text class="inline-unit">秒</text>
       </view>
+      <view class="scene-bind-row" data-target="open" bindtap="onPickScene">
+        <text class="scene-bind-label">绑定场景</text>
+        <text class="scene-bind-value {{openSceneId ? '' : 'empty'}}">{{openSceneId ? openSceneName : '不绑定（使用下方锁配置）'}}</text>
+        <text class="scene-bind-arrow">›</text>
+      </view>
+      <text class="scene-bind-hint" wx:if="{{openSceneId}}">已绑定场景，点击解锁按钮将执行该场景；下方锁配置不生效</text>
       <view class="lock-extra-row">
         <checkbox-group bindchange="onOpenWindowChange">
           <label class="check-label">
@@ -123,6 +129,12 @@
         <input class="mini-input" type="digit" value="{{close.val0}}" bindinput="onCloseVal0Input" />
         <text class="inline-unit">秒</text>
       </view>
+      <view class="scene-bind-row" data-target="close" bindtap="onPickScene">
+        <text class="scene-bind-label">绑定场景</text>
+        <text class="scene-bind-value {{closeSceneId ? '' : 'empty'}}">{{closeSceneId ? closeSceneName : '不绑定（使用下方锁配置）'}}</text>
+        <text class="scene-bind-arrow">›</text>
+      </view>
+      <text class="scene-bind-hint" wx:if="{{closeSceneId}}">已绑定场景，点击关锁按钮将执行该场景；下方锁配置不生效</text>
       <view class="lock-extra-row">
         <checkbox-group bindchange="onCloseWindowChange">
           <label class="check-label">

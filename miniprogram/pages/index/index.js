@@ -901,9 +901,9 @@ Page({
     });
   },
 
-  boundSceneFor(start) {
+  boundSceneFor(key) {
     const btns = this.scnRoot && this.scnRoot.btns;
-    const entry = btns && typeof btns === 'object' ? btns[start ? 'qidong' : 'xihuo'] : null;
+    const entry = btns && typeof btns === 'object' ? btns[key] : null;
     if (!entry || typeof entry !== 'object') return null;
     const rawId = entry.sceneJobid == null ? '' : String(entry.sceneJobid).trim();
     if (!rawId || rawId === '0') return null;
@@ -988,7 +988,7 @@ Page({
 
   executeCenterScene(start) {
     if (this.data.centerRunning) return;
-    const binding = this.boundSceneFor(start);
+    const binding = this.boundSceneFor(start ? 'qidong' : 'xihuo');
     if (binding) return this.executeBoundScene(start, binding);
     const root = this.requireSceneConfig();
     if (!root) return;
@@ -1011,8 +1011,54 @@ Page({
       });
   },
 
+  applyLockSuccess(unlock, deviceId) {
+    const channels = this.runtime ? this.runtime.channels : null;
+    if (channels) {
+      if (channels[0]) channels[0].sta = unlock ? 1 : 0;
+      if (channels[1]) channels[1].sta = unlock ? 0 : 1;
+    }
+    this.primaryLockSelection = unlock ? conf.PRIMARY_LOCK_SELECTION_UNLOCK : conf.PRIMARY_LOCK_SELECTION_LOCK;
+    const id = deviceId || this.deviceId;
+    if (id) api.storageSet(conf.STORAGE.primaryLock(id), String(this.primaryLockSelection));
+    this.refreshView();
+  },
+
+  executeBoundLockScene(unlock, binding) {
+    if (this.lockActionRunning) return;
+    const runtime = this.runtime;
+    const deviceId = this.deviceId;
+    if (!runtime) {
+      this.toast('请先加载设备');
+      return;
+    }
+    const prefix = unlock ? '解锁' : '锁车';
+    this.lockActionRunning = true;
+    return api.getJobInfo({ scnJobid: binding.id, shopId: conf.SHOP_ID }).then((job) => {
+      if (!job || !job.scnConf) throw new Error('绑定的场景不存在或已删除');
+      if (this.runtime !== runtime) return null;
+      return sceneUtil.runScene({
+        scnJobid: job.scnJobid != null ? job.scnJobid : binding.id,
+        scnConf: job.scnConf
+      });
+    }).then((result) => {
+      if (result === null) return;
+      if (this.runtime !== runtime) return;
+      this.applyLockSuccess(unlock, deviceId);
+      this.toast(unlock ? '已解锁' : '已锁车');
+      this.scheduleSnapshot();
+    }).catch((err) => {
+      const message = (err && err.message) || '未知错误';
+      this.log(prefix + '失败：' + message);
+      this.toast(prefix + '失败：' + message);
+    }).then(() => {
+      this.lockActionRunning = false;
+    });
+  },
+
   executeLockScene(unlock) {
     if (this.lockActionRunning) return;
+    const binding = this.boundSceneFor(unlock ? 'open' : 'close');
+    if (binding) return this.executeBoundLockScene(unlock, binding);
     const root = this.requireSceneConfig();
     if (!root) return;
     if (!unlock && (!root.close || typeof root.close !== 'object' || Array.isArray(root.close))) {
@@ -1028,17 +1074,11 @@ Page({
       return;
     }
     const categoryId = unlock ? 'open' : 'close';
+    const deviceId = this.deviceId;
     this.lockActionRunning = true;
     return this.sendScene(categoryId, command, unlock ? '已解锁' : '已锁车',
       unlock ? '解锁失败' : '锁车失败', () => {
-        const channels = this.runtime ? this.runtime.channels : null;
-        if (channels) {
-          if (channels[0]) channels[0].sta = unlock ? 1 : 0;
-          if (channels[1]) channels[1].sta = unlock ? 0 : 1;
-        }
-        this.primaryLockSelection = unlock ? conf.PRIMARY_LOCK_SELECTION_UNLOCK : conf.PRIMARY_LOCK_SELECTION_LOCK;
-        if (this.deviceId) api.storageSet(conf.STORAGE.primaryLock(this.deviceId), String(this.primaryLockSelection));
-        this.refreshView();
+        this.applyLockSuccess(unlock, deviceId);
       }).then(() => {
         this.lockActionRunning = false;
       });
