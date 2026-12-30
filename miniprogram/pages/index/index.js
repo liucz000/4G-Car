@@ -84,9 +84,11 @@ Page({
     licenseSubmitting: false,
     licenseRetryVisible: false,
     showConsent: false,
+    consentChecked: false,
     showLogin: false,
     phone: '',
     password: '',
+    loginAgreeChecked: false,
     loginLoading: false,
     loginError: '',
     loading: false,
@@ -147,7 +149,7 @@ Page({
     this.loadCarGarage();
     const consented = api.storageGet(CONSENT_KEY, '') === '1';
     if (!consented) {
-      this.setData({ showConsent: true });
+      this.setData({ showConsent: true, consentChecked: false });
       return;
     }
     this.checkLicense();
@@ -228,9 +230,18 @@ Page({
     wx.navigateTo({ url: '/pages/legal/legal?type=privacy' });
   },
 
+  onConsentCheckChange(e) {
+    const values = (e && e.detail && e.detail.value) || [];
+    this.setData({ consentChecked: values.indexOf('agree') >= 0 });
+  },
+
   onAgreeConsent() {
+    if (!this.data.consentChecked) {
+      this.toast('请先阅读并勾选同意《用户服务协议》和《隐私政策》');
+      return;
+    }
     api.storageSet(CONSENT_KEY, '1');
-    this.setData({ showConsent: false });
+    this.setData({ showConsent: false, consentChecked: false });
     this.checkLicense();
   },
 
@@ -357,7 +368,7 @@ Page({
     const session = api.loadSession();
     if (!session) {
       const phone = api.storageGet(conf.STORAGE.phone, '');
-      this.setData({ showLogin: true, phone: phone || '', password: '', loginError: '' });
+      this.setData({ showLogin: true, phone: phone || '', password: '', loginAgreeChecked: false, loginError: '' });
       return;
     }
     this.userCode = session.user && session.user.code != null ? String(session.user.code) : '';
@@ -379,10 +390,19 @@ Page({
     this.setData({ password: e.detail.value, loginError: '' });
   },
 
+  onLoginAgreeChange(e) {
+    const values = (e && e.detail && e.detail.value) || [];
+    this.setData({ loginAgreeChecked: values.indexOf('agree') >= 0, loginError: '' });
+  },
+
   onLoginSubmit() {
     if (this.data.loginLoading) return;
     if (api.storageGet(CONSENT_KEY, '') !== '1') {
-      this.setData({ showLogin: false, showConsent: true });
+      this.setData({ showLogin: false, showConsent: true, consentChecked: false });
+      return;
+    }
+    if (!this.data.loginAgreeChecked) {
+      this.setData({ loginError: '请先阅读并勾选同意《用户服务协议》和《隐私政策》' });
       return;
     }
     const phone = this.data.phone.trim();
@@ -1654,6 +1674,7 @@ Page({
         showLogin: true,
         phone: api.storageGet(conf.STORAGE.phone, '') || '',
         password: '',
+        loginAgreeChecked: false,
         loginError: ''
       });
       return;
@@ -1711,6 +1732,7 @@ Page({
           showLogin: true,
           phone: api.storageGet(conf.STORAGE.phone, '') || '',
           password: '',
+          loginAgreeChecked: false,
           loginError: '',
           deviceSelected: false,
           deviceName: '',

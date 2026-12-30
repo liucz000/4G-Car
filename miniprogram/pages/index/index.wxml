@@ -113,11 +113,17 @@
       <view class="modal-badge">AGREEMENT</view>
       <text class="modal-title">用户服务协议与隐私政策</text>
       <text class="modal-desc">欢迎使用丽达控车。使用前请阅读并同意《用户服务协议》和《隐私政策》，了解我们如何收集和使用你的信息。</text>
-      <view class="legal-links">
-        <text class="legal-link" bindtap="openAgreement">《用户服务协议》</text>
-        <text class="legal-link" bindtap="openPrivacy">《隐私政策》</text>
-      </view>
-      <button class="primary-btn" bindtap="onAgreeConsent">同意并继续</button>
+      <checkbox-group class="consent-check" bindchange="onConsentCheckChange">
+        <view class="consent-row">
+          <label class="consent-label">
+            <checkbox value="agree" checked="{{consentChecked}}" color="#2F6BFF" />
+            <text>我已阅读并同意</text>
+          </label>
+          <text class="legal-link" bindtap="openAgreement">《用户服务协议》</text>
+          <text class="legal-link" bindtap="openPrivacy">《隐私政策》</text>
+        </view>
+      </checkbox-group>
+      <button class="primary-btn {{consentChecked ? '' : 'disabled'}}" bindtap="onAgreeConsent">同意并继续</button>
       <button class="secondary-btn" bindtap="onDisagreeConsent">暂不同意</button>
     </view>
   </view>
@@ -140,7 +146,7 @@
       <button class="primary-btn {{licenseSubmitting ? 'disabled' : ''}}" bindtap="onLicenseSubmit">{{licenseSubmitting ? '激活中…' : '激活'}}</button>
       <button class="secondary-btn" wx:if="{{licenseRetryVisible}}" bindtap="onLicenseRetry">重新检查</button>
       <view class="legal-links compact">
-        <text class="legal-hint">继续即表示已同意</text>
+        <text class="legal-hint">使用前请阅读并同意</text>
         <text class="legal-link" bindtap="openAgreement">《用户服务协议》</text>
         <text class="legal-link" bindtap="openPrivacy">《隐私政策》</text>
       </view>
@@ -153,15 +159,20 @@
       <view class="modal-badge">LOGIN</view>
       <text class="modal-title">登录控车账号</text>
       <text class="modal-desc">使用丽达平台账号登录，令牌仅保存在本机</text>
-      <input class="modal-input" value="{{phone}}" placeholder="手机号 / 账号" placeholder-class="input-placeholder" bindinput="onPhoneInput" />
+      <input class="modal-input" value="{{phone}}" placeholder="账号" placeholder-class="input-placeholder" bindinput="onPhoneInput" />
       <input class="modal-input" value="{{password}}" password placeholder="密码" placeholder-class="input-placeholder" bindinput="onPasswordInput" />
       <text class="error-text" wx:if="{{loginError}}">{{loginError}}</text>
-      <button class="primary-btn {{loginLoading ? 'disabled' : ''}}" bindtap="onLoginSubmit">{{loginLoading ? '登录中…' : '登录'}}</button>
-      <view class="legal-links compact">
-        <text class="legal-hint">登录即表示已同意</text>
-        <text class="legal-link" bindtap="openAgreement">《用户服务协议》</text>
-        <text class="legal-link" bindtap="openPrivacy">《隐私政策》</text>
-      </view>
+      <checkbox-group class="consent-check" bindchange="onLoginAgreeChange">
+        <view class="consent-row">
+          <label class="consent-label">
+            <checkbox value="agree" checked="{{loginAgreeChecked}}" color="#2F6BFF" />
+            <text>我已阅读并同意</text>
+          </label>
+          <text class="legal-link" bindtap="openAgreement">《用户服务协议》</text>
+          <text class="legal-link" bindtap="openPrivacy">《隐私政策》</text>
+        </view>
+      </checkbox-group>
+      <button class="primary-btn {{loginLoading || !loginAgreeChecked ? 'disabled' : ''}}" bindtap="onLoginSubmit">{{loginLoading ? '登录中…' : '登录'}}</button>
     </view>
   </view>
 
