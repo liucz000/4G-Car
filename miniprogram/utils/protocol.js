@@ -174,7 +174,6 @@ function appendSceneSteps(target, steps) {
   if (!Array.isArray(steps)) return;
   let elapsed = 0;
   let pulseEnd = 0;
-  let onValue = 1;
   for (const step of steps) {
     if (!step || typeof step !== 'object') continue;
     const type = intOrNull(step.type);
@@ -183,22 +182,22 @@ function appendSceneSteps(target, steps) {
     const offTime = numOrNull(step.offtime) || 0;
     if (delay > 0) elapsed += delay;
     if (offTime > 0) pulseEnd = elapsed + offTime;
-    if (Array.isArray(step.ud) && step.ud.length > 0) onValue = 0;
+    const isOff = Array.isArray(step.ud) && step.ud.length > 0;
     const start = Math.round(elapsed * 10);
-    if (onValue === 0) target.push([type, 0, 0, start]);
+    if (isOff) target.push([type, 0, 0, start]);
     else if (offTime > 0) target.push([type, 1, start, Math.round(pulseEnd * 10)]);
     else target.push([type, 1, start, 0]);
   }
 }
 
-function buildEngineScene(root) {
-  if (!root || !Array.isArray(root.qidongList)) return null;
+function buildEngineScene(root, start) {
+  if (!root) return null;
+  const steps = start ? root.qidongList : root.stop;
+  if (!Array.isArray(steps)) return null;
   const entries = [];
-  appendSceneSteps(entries, root.qidongList);
-  const count = entries.length;
-  if (count === 0) return null;
-  if (Array.isArray(root.stop)) appendSceneSteps(entries, root.stop);
-  return { va13: JSON.stringify(entries), count };
+  appendSceneSteps(entries, steps);
+  if (entries.length === 0) return null;
+  return { va13: JSON.stringify(entries), count: entries.length };
 }
 
 function isLockPowerCutEnabled(root) {

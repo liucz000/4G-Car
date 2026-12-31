@@ -1012,7 +1012,7 @@ Page({
     if (binding) return this.executeBoundScene(start, binding);
     const root = this.requireSceneConfig();
     if (!root) return;
-    const command = proto.buildEngineScene(root);
+    const command = proto.buildEngineScene(root, start);
     if (!command) {
       this.toast('不支持或未设置');
       return;
