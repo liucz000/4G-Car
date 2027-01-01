@@ -190,14 +190,40 @@ function appendSceneSteps(target, steps) {
   }
 }
 
-function buildEngineScene(root, start) {
+function parseEngineVersion(version) {
+  if (version == null) return null;
+  const match = String(version).trim().match(/(\d+)/);
+  if (!match) return null;
+  const value = parseInt(match[1], 10);
+  return Number.isFinite(value) ? value : null;
+}
+
+function buildEngineScene(root, start, deviceVersion) {
   if (!root) return null;
-  const steps = start ? root.qidongList : root.stop;
-  if (!Array.isArray(steps)) return null;
+  const version = parseEngineVersion(deviceVersion);
+  const legacy = version === null || version < 345;
+  const newFirmware = version !== null && version > 345;
   const entries = [];
-  appendSceneSteps(entries, steps);
+  let count = null;
+  if (start) {
+    if (!Array.isArray(root.qidongList) || root.qidongList.length === 0) return null;
+    appendSceneSteps(entries, root.qidongList);
+    if (legacy) {
+      count = entries.length;
+      if (Array.isArray(root.stop)) appendSceneSteps(entries, root.stop);
+    }
+  } else if (newFirmware) {
+    if (!Array.isArray(root.stop) || root.stop.length === 0) return null;
+    appendSceneSteps(entries, root.stop);
+  } else {
+    if (Array.isArray(root.qidongList)) appendSceneSteps(entries, root.qidongList);
+    if (legacy) {
+      count = entries.length;
+      if (Array.isArray(root.stop)) appendSceneSteps(entries, root.stop);
+    }
+  }
   if (entries.length === 0) return null;
-  return { va13: JSON.stringify(entries), count: entries.length };
+  return { va13: JSON.stringify(entries), count };
 }
 
 function isLockPowerCutEnabled(root) {
