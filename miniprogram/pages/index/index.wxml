@@ -103,7 +103,7 @@
   </view>
 
   <view class="footer-tip">
-    <text wx:if="{{trialActive}}">12小时试用中 · 到期后需输入授权码激活 · 按钮长按可自定义功能</text>
+    <text wx:if="{{trialActive}}">12小时试用中 · 到期后可输入授权码或体验码（限用一次） · 按钮长按可自定义功能</text>
     <text wx:else>按钮长按可自定义功能 · 点击车模上传或管理</text>
   </view>
 
@@ -132,7 +132,7 @@
   <view class="mask" wx:if="{{showLicense}}">
     <view class="modal-card">
       <view class="modal-badge">ACCESS</view>
-      <text class="modal-title">请输入授权码</text>
+      <text class="modal-title">请输入授权码或体验码</text>
       <text class="modal-desc">{{licenseDesc}}</text>
       <input
         class="modal-input"
