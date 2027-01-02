@@ -7,6 +7,8 @@ const PORT = Number(process.env.PORT || 80);
 const TRIAL_MS = Number(process.env.TRIAL_HOURS || 12) * 60 * 60 * 1000;
 const CODE_LENGTH = 8;
 const HASH_SET = new Set(CODE_HASHES);
+// 固定体验码：每个微信账号仅可兑换一次，兑换后试用 12 小时
+const EXPERIENCE_CODE = '4G12HOUR';
 
 const app = express();
 app.use(express.json({ limit: '64kb' }));
@@ -83,6 +85,15 @@ async function initDatabase() {
       'KEY idx_openid (openid)' +
       ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
   );
+  await createdPool.query(
+    'CREATE TABLE IF NOT EXISTS experience_license (' +
+      'openid VARCHAR(128) NOT NULL PRIMARY KEY,' +
+      'used_at BIGINT NOT NULL,' +
+      'expires_at BIGINT NOT NULL,' +
+      'created_at BIGINT NOT NULL,' +
+      'updated_at BIGINT NOT NULL' +
+      ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+  );
   return createdPool;
 }
 
@@ -113,17 +124,46 @@ function fail(res, status, message) {
   res.status(status).json({ code: status, message });
 }
 
-function buildStatus(row, now) {
+function buildStatus(row, experienceRow, now) {
   const licensed = row.activated_at != null;
+  const experienceUsed = !!experienceRow;
+  if (licensed) {
+    return {
+      licensed: true,
+      trialActive: false,
+      expired: false,
+      remainingSeconds: 0,
+      trialEndsAt: null,
+      serverNow: now,
+      experienceActive: false,
+      experienceUsed,
+    };
+  }
+  if (experienceUsed) {
+    const experienceEndsAt = Number(experienceRow.expires_at) || 0;
+    const remainingMs = Math.max(0, experienceEndsAt - now);
+    return {
+      licensed: false,
+      trialActive: remainingMs > 0,
+      expired: remainingMs <= 0,
+      remainingSeconds: Math.ceil(remainingMs / 1000),
+      trialEndsAt: experienceEndsAt,
+      serverNow: now,
+      experienceActive: remainingMs > 0,
+      experienceUsed: true,
+    };
+  }
   const endsAt = Number(row.trial_start_at) + TRIAL_MS;
   const remainingMs = Math.max(0, endsAt - now);
   return {
-    licensed,
-    trialActive: !licensed && remainingMs > 0,
-    expired: !licensed && remainingMs <= 0,
+    licensed: false,
+    trialActive: remainingMs > 0,
+    expired: remainingMs <= 0,
     remainingSeconds: Math.ceil(remainingMs / 1000),
     trialEndsAt: endsAt,
     serverNow: now,
+    experienceActive: false,
+    experienceUsed: false,
   };
 }
 
@@ -151,10 +191,79 @@ app.post('/license/status', async (req, res) => {
       fail(res, 500, '读取试用状态失败');
       return;
     }
-    res.json({ code: 0, data: buildStatus(rows[0], now) });
+    const [experienceRows] = await pool.query(
+      'SELECT openid, used_at, expires_at FROM experience_license WHERE openid = ? LIMIT 1',
+      [openid]
+    );
+    res.json({ code: 0, data: buildStatus(rows[0], experienceRows[0] || null, now) });
   } catch (err) {
     console.error('[license-server] status failed:', err && err.message);
     fail(res, 500, '服务异常，请稍后重试');
+  }
+});
+
+app.post('/license/experience', async (req, res) => {
+  const openid = getOpenid(req);
+  if (!openid) {
+    fail(res, 401, '无法识别用户身份');
+    return;
+  }
+  const raw = normalizeCode(req.body && req.body.code);
+  if (!raw) {
+    fail(res, 400, '体验码格式不正确');
+    return;
+  }
+  if (raw !== EXPERIENCE_CODE) {
+    fail(res, 400, '体验码无效');
+    return;
+  }
+
+  let conn = null;
+  try {
+    const now = Date.now();
+    const expiresAt = now + TRIAL_MS;
+    conn = await pool.getConnection();
+    await conn.beginTransaction();
+    await conn.query(
+      'INSERT IGNORE INTO trial_license (openid, trial_start_at, created_at, updated_at) VALUES (?, ?, ?, ?)',
+      [openid, now, now, now]
+    );
+    const [used] = await conn.query(
+      'SELECT openid FROM experience_license WHERE openid = ? FOR UPDATE',
+      [openid]
+    );
+    if (used.length) {
+      await conn.rollback();
+      fail(res, 409, '体验码已使用，不能重复使用');
+      return;
+    }
+    await conn.query(
+      'INSERT INTO experience_license (openid, used_at, expires_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+      [openid, now, expiresAt, now, now]
+    );
+    await conn.commit();
+    res.json({
+      code: 0,
+      data: {
+        ok: true,
+        trialActive: true,
+        remainingSeconds: Math.floor(TRIAL_MS / 1000),
+        expiresAt,
+        experienceActive: true,
+        experienceUsed: true,
+      },
+    });
+  } catch (err) {
+    if (conn) {
+      try {
+        await conn.rollback();
+      } catch (ignored) {
+      }
+    }
+    console.error('[license-server] experience failed:', err && err.message);
+    fail(res, 500, '体验码激活失败，请稍后重试');
+  } finally {
+    if (conn) conn.release();
   }
 });
 

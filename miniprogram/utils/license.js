@@ -68,7 +68,10 @@ const LICENSE_KEY = 'fgc_license_code';
 const USED_KEY = 'fgc_used_license_codes';
 const SERVER_LICENSED_KEY = 'fgc_server_licensed';
 const TRIAL_DEADLINE_KEY = 'fgc_trial_deadline';
+const EXPERIENCE_USED_KEY = 'fgc_experience_used';
 const TRIAL_MS = 12 * 60 * 60 * 1000;
+// 固定体验码：不限设备，每个微信账号仅可兑换一次，兑换后 12 小时自动到期
+const EXPERIENCE_CODE = '4G12HOUR';
 
 function getStored(key, fallback) {
   try {
@@ -164,6 +167,9 @@ function getStatus() {
   }
   const cachedLicensed = getStored(SERVER_LICENSED_KEY, '') === '1';
   return callCloud('/license/status', {}).then((status) => {
+    if (status && status.experienceUsed) {
+      setStored(EXPERIENCE_USED_KEY, '1');
+    }
     if (status && status.licensed) {
       setStored(SERVER_LICENSED_KEY, '1');
       removeStored(TRIAL_DEADLINE_KEY);
@@ -208,6 +214,23 @@ function getStatus() {
 function activate(input) {
   const raw = normalizeCode(input);
   if (!raw) return Promise.resolve({ ok: false, error: '授权码格式不正确' });
+  if (raw === EXPERIENCE_CODE) {
+    if (getStored(EXPERIENCE_USED_KEY, '') === '1') {
+      return Promise.resolve({ ok: false, error: '体验码已使用，不能重复使用' });
+    }
+    return callCloud('/license/experience', { code: raw }).then((data) => {
+      const remainingSeconds = Math.max(1, Number(data && data.remainingSeconds) || Math.floor(TRIAL_MS / 1000));
+      setStored(EXPERIENCE_USED_KEY, '1');
+      setStored(TRIAL_DEADLINE_KEY, Date.now() + remainingSeconds * 1000);
+      return { ok: true, trial: true, experience: true, remainingSeconds };
+    }).catch((err) => {
+      const message = (err && err.message) || '体验码激活失败，请稍后重试';
+      if (message.indexOf('已使用') >= 0) {
+        setStored(EXPERIENCE_USED_KEY, '1');
+      }
+      return { ok: false, error: message };
+    });
+  }
   const hash = sha256Hex('license|' + raw);
   return callCloud('/license/activate', { code: raw }).then(() => {
     if (!setStored(LICENSE_KEY, hash)) {
