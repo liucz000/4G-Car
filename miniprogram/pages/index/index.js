@@ -643,7 +643,7 @@ Page({
         try {
           controller.applyDeviceConfig(runtime.powerFailureMemory, runtime.rememberMomentaryState);
           setTimeout(() => {
-            if (this.runtime === runtime || this.controller !== controller) return;
+            if (this.runtime !== runtime || this.controller !== controller) return;
             try {
               controller.applyChannelOffTime(runtime.channels);
               this.log('已下发按钮设置');
