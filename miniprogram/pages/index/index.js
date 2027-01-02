@@ -80,7 +80,7 @@ Page({
     showLicense: false,
     licenseInput: '',
     licenseError: '',
-    licenseDesc: '首次使用需要输入授权码激活本机',
+    licenseDesc: '首次使用需要输入授权码激活本机，也可输入体验码试用 12 小时（每个账号限用一次）',
     licenseSubmitting: false,
     licenseRetryVisible: false,
     showConsent: false,
@@ -270,7 +270,7 @@ Page({
         return;
       }
       this._licenseExpired = true;
-      this.showLicenseModal('12小时试用已结束，请输入授权码激活本机');
+      this.showLicenseModal('12小时试用已结束，请输入授权码激活；如体验码未使用过，可输入体验码再试用12小时');
     }).catch((err) => {
       this._licenseChecking = false;
       this.showLicenseModal(
@@ -306,7 +306,7 @@ Page({
       licensed: false,
       trialActive: false,
       showLicense: true,
-      licenseDesc: desc || '首次使用需要输入授权码激活本机',
+      licenseDesc: desc || '首次使用需要输入授权码激活本机，也可输入体验码试用 12 小时（每个账号限用一次）',
       licenseError: error || '',
       licenseRetryVisible: false
     });
@@ -333,7 +333,7 @@ Page({
     this._licenseExpired = true;
     this.clearTrialTimer();
     this.teardown();
-    this.showLicenseModal('12小时试用已结束，请输入授权码激活本机');
+    this.showLicenseModal('12小时试用已结束，请输入授权码激活；如体验码未使用过，可输入体验码再试用12小时');
   },
 
   onLicenseRetry() {
@@ -359,7 +359,11 @@ Page({
         return;
       }
       this.setData({ licenseSubmitting: false });
-      this.enterApp(false, 0);
+      if (result.trial) {
+        this.enterApp(true, Number(result.remainingSeconds) || 12 * 3600);
+      } else {
+        this.enterApp(false, 0);
+      }
     });
   },
 
@@ -639,7 +643,7 @@ Page({
         try {
           controller.applyDeviceConfig(runtime.powerFailureMemory, runtime.rememberMomentaryState);
           setTimeout(() => {
-            if (this.runtime !== runtime || this.controller !== controller) return;
+            if (this.runtime === runtime || this.controller !== controller) return;
             try {
               controller.applyChannelOffTime(runtime.channels);
               this.log('已下发按钮设置');
@@ -1755,4 +1759,3 @@ Page({
     });
   }
 });
-
